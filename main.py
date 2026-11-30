@@ -11623,6 +11623,8 @@ else:
             let g4fLastData = null;
             let g4fLastError = '';
             let g4fPolling = null;
+            let g4fLastAttempt = -Infinity;
+            let g4fLastFullRead = -Infinity;
             let g4fRunning = false;
             let g4fSearchText = '';
             // v3.37.0: dois layouts sobre o MESMO polling, sem segundo robô.
@@ -12240,13 +12242,15 @@ else:
                     host.querySelectorAll('[data-g4f-filter]').forEach(btn=>btn.classList.toggle('selected',btn.dataset.g4fFilter===g4fFilterStatus));
                 }
             }
-            async function g4fRequest(){
+            async function g4fRequest(receivedAt){
                 const base=String(comSettings.supabase_url||'').replace(/\/+$/,'');
                 const key=String(comSettings.publishable_key||'');
                 if(!base || !key)throw new Error('Configure a conexão Supabase do painel.');
                 if(!comAccessToken||(comExpiresMs && Date.now()+60000>=comExpiresMs))await comRenovarToken();
                 const endpoint=`${base}/rest/v1/g4flex_monitor_atual?select=monitor_id,status,resumo,atendentes,total_cartoes,capturado_em,recebido_em,versao&monitor_id=eq.${encodeURIComponent(g4fMonitorId)}&limit=1`;
-                const consultar=()=>fetch(endpoint,{cache:'no-store',headers:{'apikey':key,'Authorization':`Bearer ${comAccessToken}`,'Accept':'application/json'}});
+                // O filtro retorna uma lista vazia quando a mesma coleta ainda está no banco.
+                const filter=receivedAt?'&recebido_em=neq.'+encodeURIComponent(receivedAt):'';
+                const consultar=()=>fetch(endpoint+filter,{cache:'no-store',headers:{'apikey':key,'Authorization':`Bearer ${comAccessToken}`,'Accept':'application/json'}});
                 let response=await consultar();
                 if(response.status===401){await comRenovarToken();response=await consultar();}
                 if(!response.ok)throw new Error(`Supabase HTTP ${response.status} ao consultar G4Flex`);
@@ -12255,11 +12259,19 @@ else:
                 return rows[0]||null;
             }
             async function g4fPoll(){
-                if(g4fRunning)return;
+                const now=Date.now();
+                if(g4fRunning || (document.hidden && now-g4fLastAttempt<30000))return;
                 g4fRunning=true;
+                g4fLastAttempt=now;
                 try{
-                    g4fLastData=await g4fRequest();
-                    g4fCheckNewAssignments(g4fLastData);
+                    // A leitura completa periódica também detecta remoções da linha.
+                    const receivedAt=now-g4fLastFullRead<300000?g4fLastData?.recebido_em:null;
+                    const row=await g4fRequest(receivedAt);
+                    if(!receivedAt)g4fLastFullRead=now;
+                    if(row || !receivedAt){
+                        g4fLastData=row;
+                        g4fCheckNewAssignments(row);
+                    }
                     g4fLastError=g4fLastData?'':'Nenhum dado encontrado no Supabase. Verifique se o robô está publicando.';
                 }catch(e){
                     g4fLastError=String(e?.message||'Erro de conexão').slice(0,200);
@@ -12804,7 +12816,11 @@ function g4fQueueTooltipInit(host){
                      host._ssResizeObserver=ssRo;
                  }
                 g4fRender();
-                if(!g4fPolling){g4fPoll();g4fPolling=setInterval(g4fPoll,3000);}
+                if(!g4fPolling){
+                    g4fPoll();
+                    g4fPolling=setInterval(g4fPoll,3000);
+                    document.addEventListener('visibilitychange',()=>{if(!document.hidden)g4fPoll();});
+                }
                 if(!ssListPageTimer){
                     ssListPageTimer=setInterval(()=>{
                         if(document.hidden||g4fCurrentLayout!=='ss'||ssViewMode!=='lista')return;
@@ -13039,16 +13055,39 @@ function portalReadCurrent(mode){
   portalCurrentRequests.set(mode,entry);
   return entry.promise;
 }
+const portalEventReads=new Map();
+async function portalReadRecentEvents(mode){
+  const table=portalServices[mode].events;
+  const selected='municipio,estado_anterior,estado_atual,ocorrido_em';
+  const ordering='order=ocorrido_em.desc&limit=20';
+  const entry=portalEventReads.get(mode);
+  if(entry && Date.now()-entry.checkedAt<12000)return entry.rows;
+
+  // Confirma a lista inteira periodicamente para detectar correções e exclusões.
+  if(entry && Date.now()-entry.fullReadAt<300000 && entry.rows[0]?.ocorrido_em){
+    const recent=await portalFetchTable(table,'ocorrido_em',
+      'ocorrido_em=gt.'+encodeURIComponent(entry.rows[0].ocorrido_em)+'&limit=1');
+    if(!recent.length){
+      entry.checkedAt=Date.now();
+      return entry.rows;
+    }
+  }
+
+  const rows=await portalFetchTable(table,selected,ordering);
+  const now=Date.now();
+  portalEventReads.set(mode,{rows,checkedAt:now,fullReadAt:now});
+  return rows;
+}
+
 async function portalPoll(){
   if(portalBusy||!portalHosts.size)return;
   portalBusy=true;
   const mode=portalMode;
-  const service=portalServices[mode];
   try{
     const data=await portalReadCurrent(mode);
     portalDatas[mode]=data;
     if(mode==='portais')window.ssPortalAlerts353?.receive(data);
-    try{portalEventsByService[mode]=await portalFetchTable(service.events,'municipio,estado_anterior,estado_atual,ocorrido_em','order=ocorrido_em.desc&limit=20');}catch(e){portalEventsByService[mode]=[];}
+    try{portalEventsByService[mode]=await portalReadRecentEvents(mode);}catch(e){/* Mantém a última lista válida. */}
     portalLastSuccessMs=Date.now();
     portalErrors[mode]=data.length?'':'Nenhuma leitura publicada para '+service.label+'. Verifique o coletor.';
   }catch(err){portalErrors[mode]=String(err?.message||err||'Erro desconhecido').slice(0,180);}
