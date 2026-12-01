@@ -11640,9 +11640,10 @@ else:
              let ssOfficeFilter=(()=>{try{const v=localStorage.getItem(ssOfficeKey);return ['todos','fortaleza','varzea','outros'].includes(v)?v:'todos';}catch(_){return 'todos';}})();
              const ssNormalizeName=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
                  .toLocaleLowerCase('pt-BR').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
-             // Exclusão temporária na interface; não é permissão de acesso ao Supabase.
+             // A composição dos grupos do perfil define a equipe monitorada.
              const g4fHiddenNames=new Set(['Cislena Cisne','Marla Lima','Emanuela Costa'].map(ssNormalizeName));
-             const g4fVisibleAgent=agent=>!g4fHiddenNames.has(ssNormalizeName(agent?.nome));
+             const g4fVisibleAgent=agent=>!g4fHiddenNames.has(ssNormalizeName(agent?.nome))
+                 && G4FlexEscala.memberGroup(agent,ssSchedule)!==null;
              const ssOffices={
                  fortaleza:new Set(['Abhraao Wniston','Abhraao Winston','Abraao Wniston','Abraao Winston','Aline Carioca','André Bitu','Célio Neto','Cislena Cisne','Carlos Daniel','Neydson Rodrigues','Roberto Magalhães','Rycharson Xavier','Thiago Silva','Armando Rodrigues','João Vyctor','Jorge Batista','Marla Lima','Emanuela Costa','Afonso Barros'].map(ssNormalizeName)),
                  varzea:new Set(['Luis Lima','Luís Lima','Régis Bezerra','Regis Bezerra','Rodrigo Carvalho','Tafarel Nascimento','Vinícius Ferreira','Vinicius Ferreira','Yago Costa'].map(ssNormalizeName))
@@ -12013,12 +12014,7 @@ else:
                 const all=Array.isArray(row?.atendentes)?row.atendentes.filter(g4fVisibleAgent):[];
                 const voiceIsFresh=state==='online' && r.voz_status==='online';
                 const voiceCount=voiceIsFresh?all.filter(a=>a.voz_status==='em_ligacao').length:null;
-                // Os dois indicadores originais de pausa não devem ser somados:
-                // podem representar categorias sobrepostas. O estado individual
-                // dos atendentes é a fonte mais clara para um único cartão.
-                const individualPaused=all.filter(a=>a.status==='pausado').length;
-                const pausedTotal=all.length?individualPaused:Math.max(
-                    Number(r.agentes_em_pausa)||0,Number(r.agentes_em_pausa_ativa)||0);
+                const pausedTotal=all.filter(a=>a.status==='pausado').length;
                 const kpis=[
                     ['◉','Disponíveis',all.filter(a=>a.status==='ativo').length,'green'],
                     ['Ⅱ','Em pausa',pausedTotal,'amber'],
@@ -12056,7 +12052,7 @@ else:
                 });
                 const officeCounts={fortaleza:0,varzea:0,outros:0};
                 for(const a of filteredAgents)officeCounts[ssOfficeOf(a)]++;
-                // Exibir sempre todos em "Todos", inclusive usuários ainda não classificados.
+                // A unidade organiza os atendentes monitorados, inclusive os sem unidade cadastrada.
                 const displayAgents=ssOfficeFilter==='todos'?[...filteredAgents].sort((a,b)=>{
                     const order={fortaleza:0,varzea:1,outros:2};
                     return order[ssOfficeOf(a)]-order[ssOfficeOf(b)];
@@ -12198,7 +12194,6 @@ else:
                 renderToolbarCollection();
                 const r=row?.resumo||{};
                 const state=g4fState(row);
-                ssPendingPauses = ssPauseTracker.update(row,ssSchedule,{online:state === 'online' && !g4fLastError});
                 const kpis=[
                     ['Usuários logados','usuarios_logados','#0b5896','Conectados ao G4Flex'],
                     ['Disponíveis','agentes_disponiveis','#0c8978','Indicador original'],
@@ -12209,6 +12204,8 @@ else:
                     ['Não atendidas','conversas_nao_atendidas','#db3943','Conversas aguardando · indicador global'],
                 ];
                 const allAgents=Array.isArray(row?.atendentes)?row.atendentes.filter(g4fVisibleAgent):[];
+                const pauseSnapshot=row?{...row,atendentes:allAgents}:row;
+                ssPendingPauses = ssPauseTracker.update(pauseSnapshot,ssSchedule,{online:state === 'online' && !g4fLastError});
                 const scopedKpis={
                      usuarios_logados:allAgents.length,
                      agentes_disponiveis:allAgents.filter(a=>a.status==='ativo').length,

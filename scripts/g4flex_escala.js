@@ -78,9 +78,8 @@ const G4FlexEscala = (() => {
         return id ? 'id:' + id : name ? 'name:' + name : '';
     }
 
-    function groupFor(agent, config) {
-        const { enabled, groups } = normalize(config);
-        if (!enabled) return null;
+    function memberGroup(agent, config) {
+        const { groups } = normalize(config);
         const id = identifier(agent?.id);
         if (id) {
             const group = groups.find(item => item.members.some(member => identifier(member.id) === id));
@@ -91,6 +90,11 @@ const G4FlexEscala = (() => {
         return groups.find(item => item.members.some(member =>
             (!member.id || !id) && normalizedName(member.name) === name
         ))?.id ?? null;
+    }
+
+    function groupFor(agent, config) {
+        const scale = normalize(config);
+        return scale.enabled ? memberGroup(agent, scale) : null;
     }
 
     function localTime(time) {
@@ -203,7 +207,7 @@ const G4FlexEscala = (() => {
         };
     }
 
-    return { defaults, normalize, agentKey, groupFor, currentWindows, createTracker };
+    return { defaults, normalize, agentKey, memberGroup, groupFor, currentWindows, createTracker };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = G4FlexEscala;

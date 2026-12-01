@@ -182,6 +182,7 @@ def render_escala(st, value, profile_id):
         for entry in current["exceptions"]
     ]
     with st.expander("Escala de pausas por grupo"):
+        st.caption("O painel G4Flex exibe somente os atendentes cadastrados nos grupos deste perfil.")
         with st.form(key):
             enabled = st.checkbox(
                 "Exibir grupos e avisos de pausa no Layout S&S", value=current["enabled"],
