@@ -156,4 +156,35 @@ assert.equal(scale.groupFor({ nome: 'Rodrigo Carvalho' }), '1');
 assert.equal(scale.groupFor({ nome: 'Armando Rodrigues' }), '2');
 assert.equal(scale.groupFor({ nome: 'Tafarel Nascimento' }), '2');
 
-console.log('OK: grupos fixos com filtros, Sem grupo, cabeçalhos compactos e alerta no status.');
+// Usa o filtro real de entrada, compartilhado pela Lista, pelos Cards e pelos indicadores.
+const filterStart = source.indexOf('const ssNormalizeName=');
+const filterEnd = source.indexOf('const ssOffices=', filterStart);
+assert.ok(filterStart >= 0 && filterEnd > filterStart);
+vm.runInContext(source.slice(filterStart, filterEnd), context);
+const scopedAgents = vm.runInContext('g4fVisibleAgent', context);
+const outsideTeam = { id: 9, nome: 'Emanuela Alexandre', status: 'pausado', office: 'outros', em_atendimento: 5 };
+const liveAgents = [...agents, outsideTeam];
+const liveRow = { ...row, atendentes: liveAgents };
+context.ssOfficeFilter = 'todos';
+context.ssFocusFilter = 'todos';
+render(host, liveRow, liveAgents.filter(scopedAgents), 'online');
+assert.equal(count(0), '2 atendentes');
+assert.equal(count(1), '2 atendentes');
+assert.equal(panels[2].hidden, true);
+const kpis = root.querySelector('[data-ss="kpis"]');
+assert.match(kpis.innerHTML, /Total monitorados<\/small><strong>4<\/strong>/);
+assert.match(kpis.innerHTML, /Em pausa<\/small><strong>1<\/strong>/);
+render(host, { ...row, atendentes: [outsideTeam], resumo: { agentes_em_pausa: 1 } }, [], 'online');
+assert.match(kpis.innerHTML, /Em pausa<\/small><strong>0<\/strong>/);
+context.ssSchedule = scale.normalize({ enabled: false });
+assert.equal(scopedAgents(agents[0]), true);
+assert.equal(scopedAgents(outsideTeam), false);
+context.ssSchedule = scale.normalize({ groups: [{ id: '1', members: [
+    { id: '50', name: 'Novo atendente' },
+    { name: 'Emanuela Costa' },
+] }] });
+assert.equal(scopedAgents({ id: 50, nome: 'Nome atualizado' }), true);
+assert.equal(scopedAgents({ id: 51, nome: 'Novo atendente' }), false);
+assert.equal(scopedAgents({ nome: 'Emanuela Costa' }), false);
+
+console.log('OK: grupos, filtro de Suporte, totais, cabeçalhos e alertas no status.');
