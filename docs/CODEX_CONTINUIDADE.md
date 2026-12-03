@@ -1,6 +1,6 @@
 # Continuidade no Codex — Monitor Grupo S&S
 
-> Atualizado em 19/11/2026. Documento de transição para continuar o desenvolvimento **somente no GitHub e no Supabase**, sem operar os robôs instalados no Windows.
+> Revisado em 03/12/2026. Documento de transição para continuar o desenvolvimento **somente no GitHub e no Supabase**, sem operar os robôs instalados no Windows.
 
 ## 1. Onde começar
 
@@ -8,8 +8,8 @@
 |---|---|
 | Repositório | [rycharsonssinfo-beep/monitoramentog4](https://github.com/rycharsonssinfo-beep/monitoramentog4) |
 | Branch base | `main` |
-| Último PR funcional incorporado | [#17 — Relatório G4Flex com logomarca oficial](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/17) |
-| SHA de referência antes deste documento | `2081f2358d4071e7b447e684d3fd7decba8b5eff` |
+| Último PR funcional incorporado na revisão | [#53](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/53): filtro de equipe G4Flex por perfil |
+| Commit conferido na branch `main` | [`78c08cd`](https://github.com/rycharsonssinfo-beep/monitoramentog4/commit/78c08cd44a47cabdf7dac49d0a545e057d132b7e) |
 | Supabase (referência de projeto, **não é chave**) | `gtkeacejcplkrhpbmkoj` |
 | Tabela G4Flex confirmada | `public.g4flex_monitor_atual` |
 | Documentação do relatório | `docs/G4FLEX_INDICADORES.md` |
@@ -29,7 +29,7 @@ O usuário desenvolve o Monitor Grupo S&S, aplicação web Streamlit que agrega 
 - Priorizar alterações em módulos fonte de `scripts/` e sincronização com `main.py`.
 - Criar PRs verificáveis, com testes e notas de implantação; não publicar em `main` automaticamente sem a autorização do usuário.
 
-## 3. Histórico recente já entregue na main
+## 3. Mudanças incorporadas à main
 
 | PR | Mudança principal |
 |---:|---|
@@ -42,8 +42,16 @@ O usuário desenvolve o Monitor Grupo S&S, aplicação web Streamlit que agrega 
 | [#15](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/15) | Estado explícito **Aguardando captura** quando não há filas por atendente |
 | [#16](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/16) | Ranking de filas e botão **Relatório do dia** com impressão/Salvar como PDF |
 | [#17](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/17) | Logomarca oficial PNG no relatório, melhorias visuais A4 paisagem, textos **Resumo dos atendimentos** e **Soma dos atendimentos** |
+| [#19](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/19) a [#21](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/21), [#30](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/30) a [#35](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/35), [#37](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/37) | Recuperação e ajustes no login, identidade visual com monitor em órbitas e abertura da Visão geral após login manual |
+| [#22](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/22) a [#27](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/27), [#36](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/36), [#38](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/38) | Redesign da Central de Configurações, navegação pelos painéis, Visão geral, Diagnóstico simplificado e histórico de comunicados |
+| [#28](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/28) a [#29](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/29), [#52](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/52) | Ajustes na interface de Portais, otimizações de consultas, menor cadência do G4Flex em segundo plano e reaproveitamento do histórico de Portais |
+| [#39](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/39) a [#42](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/42) | Layout S&S do G4Flex atualizado, cabeçalho compartilhado, data/hora na faixa retraída e logomarca transparente |
+| [#43](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/43) a [#44](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/44) | Faixas e Programação em uma tela e novo visual dos comunicados |
+| [#45](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/45) a [#46](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/46) | Grupos e escala de pausas no Layout S&S; distinção entre pausa ativa e pausa pendente |
+| [#47](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/47) a [#48](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/48), [#51](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/51) | Persistência dos perfis e perfil padrão; campo **Disponível para** por tipo de acesso, com caixas de seleção |
+| [#53](https://github.com/rycharsonssinfo-beep/monitoramentog4/pull/53) | Lista, Cards e indicadores instantâneos refletem os membros dos grupos do perfil, mesmo com a exibição dos grupos desligada |
 
-**Cuidado:** PRs registram alterações realizadas, não comprovam que cada funcionalidade foi homologada visualmente em produção. Sempre conferir código/estado atual, dados recebidos e interface.
+Os PRs comprovam a incorporação no GitHub, não a versão em execução nem a homologação no painel autenticado. O PR #53 registra testes locais; a validação em produção não foi executada nesta revisão.
 
 ## 4. G4Flex — fontes e distinções importantes
 
@@ -54,9 +62,9 @@ O snapshot `public.g4flex_monitor_atual` tem dados de atendentes e de `resumo` u
 - `resumo.ranking_filas`: fonte preferencial de ranking de filas, se disponível.
 - `resumo.ranking_motivos`: classificação existente no G4Flex usada como compatibilidade visual. **Não** afirmar que é o mesmo que filas operacionais sem validação.
 - `resumo.indicadores_historicos_coletados_em`: referência de atualização dos históricos.
-- KPIs instantâneos da equipe de suporte devem respeitar o filtro de nomes excluídos; indicadores históricos globais podem ser de toda a plataforma e precisam de rotulagem clara.
+- Os indicadores instantâneos usam somente os atendentes que constam nos grupos da escala do perfil atual e não estão na lista de exclusão visual. Os históricos podem ter escopo global e precisam de rotulagem clara.
 
-O filtro por nomes é apenas visual; **não** representa autenticação ou uma política RLS do Supabase.
+A filtragem da equipe e a apresentação dos grupos são independentes: desligar a exibição dos grupos não inclui atendentes de fora do perfil. O total **Em pausa** conta apenas os membros monitorados com status de pausa, sem usar o total global em caso de equipe vazia. A filtragem da equipe é visual e **não** substitui a regra de acesso a perfis do campo **Disponível para** nem as políticas do Supabase.
 
 ### Filas logadas
 
@@ -80,17 +88,33 @@ O código do tooltip está no painel web, mas depende de o coletor produzir `fil
 - Preservar os módulos da aplicação para SIM, Fluxus, Portais do Contribuinte e Veículos.
 - O usuário relatou preocupação real com excesso de requisições aos sistemas Veículos. **Não** reativar robôs ou aumentar carga por conta própria.
 
-## 6. Primeira tarefa recomendada para Codex
+## 6. Checklist de homologação do G4Flex em produção
+
+**Pré-requisitos:** abrir o painel autenticado e confirmar que a versão em execução contém o PR #53. Usar perfis já configurados e contas autorizadas. Em **Configurações → Aparência do monitor**, conferir a composição da escala de cada perfil com uma conta que possa visualizar essa configuração. Comparar resultados dentro de uma mesma leitura do G4Flex, usando o horário de coleta como referência. Não editar perfis operacionais, acessar o banco, acionar robôs nem aumentar a frequência das consultas para executar o roteiro. Se um cenário não existir em configuração autorizada, marcar como **não testado** e reproduzir depois em homologação, com dados simulados.
+
+| Status | Cenário | Como conferir / resultado esperado |
+|---|---|---|
+| ☐ | Composição da equipe | Usar dois perfis com grupos diferentes e um atendente presente no G4Flex, mas fora dos grupos do perfil sob teste. Limpar pesquisa e filtros. Nos layouts **S&S** e **G4Flex**, conferir **Lista** e **Cards**: só aparecem membros elegíveis do perfil aberto. O atendente de fora não aparece nem em **Todos**, nem em eventual seção **Sem grupo**. As exclusões visuais preexistentes continuam valendo. |
+| ☐ | Troca de perfil | Alternar entre os dois perfis e voltar ao primeiro. A lista e os indicadores instantâneos acompanham o perfil ativo, sem reaproveitar integrantes do anterior. |
+| ☐ | Exibição dos grupos desligada | Abrir um perfil de teste com a exibição dos grupos desligada e com membros cadastrados. A apresentação agrupada some onde se aplica, mas a lista de membros elegíveis e os indicadores instantâneos conservam o mesmo recorte. |
+| ☐ | Totais instantâneos e pausas | Com uma leitura atualizada, conferir **Total monitorados** e **Em pausa** calculando somente sobre os membros elegíveis. Um atendente de fora que esteja pausado não altera o total. No Layout S&S, conferir que **Pausa pendente** não é tratada como **Pausa ativa**. |
+| ☐ | Nenhum membro elegível | Abrir um perfil de teste sem membros elegíveis na leitura. Lista e Cards não devem mostrar pessoas de fora; **Total monitorados** e **Em pausa** devem ser zero, ainda que o G4Flex global tenha pessoas pausadas. |
+| ☐ | Acesso ao perfil | Com contas de teste, conferir um perfil restrito em **Disponível para**: a conta não autorizada não deve acessá-lo pela lista nem por link direto; **Gestão** e administradores mantêm acesso. |
+| ☐ | Histórico e relatório diário | Conferir **Histórico** e **Relatório do dia**. Os dados históricos não devem ser apresentados como exclusivos da equipe do perfil. O relatório continua usando a última coleta e abre a opção **Imprimir / Salvar como PDF**, quando há histórico disponível. |
+
+Para cada cenário, anotar data/hora de Fortaleza, versão implantada, perfil (ou alias de teste), layout, horário da coleta e resultado: **OK**, **falhou** ou **não testado**. Em caso de erro, anexar uma captura sem dados sensíveis e informar o resultado esperado e o observado. Considerar a validação concluída apenas quando os cenários aplicáveis passarem e os não testados estiverem identificados.
+
+## 7. Como retomar o desenvolvimento
 
 1. Conectar o repositório do GitHub e selecionar a branch `main`.
 2. Ler `AGENTS.md`, este documento e `docs/G4FLEX_INDICADORES.md`.
 3. Inspecionar a organização de `main.py`, as fontes `scripts/` e os testes atuais.
-4. Resumir em português quais mudanças estão em produção, quais requerem validação e onde há risco de regressão.
+4. Distinguir o que foi integrado na `main`, o que foi publicado e o que foi homologado. Usar o checklist da seção 6 para registrar a validação no painel.
 5. Opcionalmente configurar conexão ao **projeto Supabase** em modo **somente leitura**, com autenticação própria no Codex; confirmar esquema sem modificar dados.
 6. Propor um plano de melhorias por prioridade, com estimativa de impacto em performance e banco.
 7. **Aguardar aprovação** antes de qualquer edição no código, criação de migration, mudança de permissões ou merge.
 
-## 7. Como configurar o Supabase com segurança
+## 8. Como configurar o Supabase com segurança
 
 O Supabase não é 'transportado' automaticamente junto com a autenticação desta conversa. Configurar e autorizar o conector/MCP no Codex, restringindo-o ao projeto escolhido e começando com `read_only=true`.
 
