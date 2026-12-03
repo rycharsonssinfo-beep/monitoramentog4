@@ -10954,12 +10954,38 @@ else:
                 })();
                 try {return await comRefreshPromise;} finally{comRefreshPromise=null;}
             }
-            async function comBuscarRecentes(){
+            function comUrlPainel(base, agora, idsAcompanhados){
+                const params=new URLSearchParams({
+                    select:'id,titulo,mensagem,som,duracao_segundos,visual_tipo,repeat_enabled,repeat_interval_hours,created_at,expires_at,ativo,cancelled_at,imagens,audio_path',
+                    order:'created_at.desc',
+                    limit:'100'
+                });
+                const corte=new Date(agora).toISOString();
+                const toleranciaCriacao=new Date(agora+30000).toISOString();
+                const elegiveis=`ativo.not.is.false,cancelled_at.is.null,expires_at.gt.${corte},created_at.lte.${toleranciaCriacao}`;
+                // A Central tem consulta própria. O painel só precisa dos vigentes e do
+                // cancelamento de avisos que já estejam na tela ou na fila desta sessão.
+                const ids=Array.from(new Set(idsAcompanhados.map(id=>String(id||'')).filter(id=>
+                    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))));
+                if(ids.length){
+                    params.set('or',`(and(${elegiveis}),and(id.in.(${ids.join(',')}),or(ativo.is.false,cancelled_at.not.is.null)))`);
+                }else{
+                    params.set('ativo','not.is.false');
+                    params.set('cancelled_at','is.null');
+                    params.set('expires_at',`gt.${corte}`);
+                    params.set('created_at',`lte.${toleranciaCriacao}`);
+                }
+                return `${base}/rest/v1/sim_comunicados?${params}`;
+            }
+            function comFoiCancelado(row){
+                return Boolean(row && (row.ativo===false || row.cancelled_at));
+            }
+            async function comBuscarPainel(){
                 const base=String(comSettings.supabase_url||'').replace(/\/+$/,'');
                 const apiKey=String(comSettings.publishable_key||'');
                 if(!base||!apiKey||!comAccessToken)return [];
                 if(comExpiresMs && Date.now() > comExpiresMs-90000)await comRenovarToken();
-                const url=`${base}/rest/v1/sim_comunicados?select=id,titulo,mensagem,som,duracao_segundos,visual_tipo,repeat_enabled,repeat_interval_hours,created_at,expires_at,ativo,cancelled_at,imagens,audio_path&order=created_at.desc&limit=100`;
+                const url=comUrlPainel(base,Date.now(),[comActive?.id,...comQueue.map(item=>item.id)]);
                 let resp=await fetch(url,{method:'GET',cache:'no-store',signal:AbortSignal.timeout(12000),headers:{'Accept':'application/json','apikey':apiKey,'Authorization':`Bearer ${comAccessToken}`}});
                 if(resp.status===401){
                     await comRenovarToken();
@@ -11142,18 +11168,18 @@ else:
                 if(comPollRunning || Date.now()<comPollRetryAt)return;
                 comPollRunning=true;
                 try{
-                    const rows=await comBuscarRecentes();
+                    const rows=await comBuscarPainel();
                     comPollFailures=0;
                     comPollRetryAt=0;
                     if(comPollLoggedError){log('Central de Comunicados: conexão restabelecida');comPollLoggedError='';}
                     const estado=new Map(rows.map(r=>[String(r.id),r]));
                     comQueue=comQueue.filter(item=>{
                         const atual=estado.get(String(item.id));
-                        return !atual || atual.ativo!==false;
+                        return !comFoiCancelado(atual);
                     });
                     if(comActive){
                         const atual=estado.get(String(comActive.id));
-                        if(atual && atual.ativo===false)comFechar('cancelado pela administração');
+                        if(comFoiCancelado(atual))comFechar('cancelado pela administração');
                     }
                     const agora=Date.now();
                     const novos=rows.flatMap(r=>{
