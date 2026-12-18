@@ -76,7 +76,8 @@ vm.runInContext([
     assert.deepEqual(closes,['cancelado pela administração']);
     assert.deepEqual(Array.from(env.comQueue, item => item.id),[newId]);
     assert.equal(env.comQueue[0]._com_chave,newId+'::1');
-    assert.match(source,/setInterval\(comPolling,3000\)/);
+    assert.match(source,/const COM_POLL_MS=60000;/);
+    assert.match(source,/setInterval\(comPolling,COM_POLL_MS\)/);
     assert.match(source,/def _com_listar[\s\S]*?COM_HISTORY_PAGE_SIZE \+ 1[\s\S]*?return _com_request\("GET", "sim_comunicados\?" \+ urlencode\(params\)\)/);
     console.log('OK: filtros, tolerância, cancelamento, recorrência, cadência e consulta própria do histórico.');
 })().catch(err => {console.error(err);process.exitCode=1;});
