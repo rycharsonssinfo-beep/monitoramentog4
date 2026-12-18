@@ -26,8 +26,10 @@ async function testSim() {
         renderRobotHeartbeat() {},
         enqueueSimAlert(event) {alerts.push(event.event_id);},
         fetchRobotStatus: async () => ({}),
-        setInterval(fn, delay) {intervals.push({fn, delay});}
+        setInterval(fn, delay) {intervals.push({fn, delay});},
+        ssRtConnect(base, key) {return {subscribe(opts) {subs.push({base, key, ...opts}); return {};}};}
     });
+    const subs = [];
     const alerts = [];
     const intervals = [];
     const requests = [];
@@ -63,6 +65,20 @@ async function testSim() {
     await polling;
     assert.deepEqual(alerts, ['b', 'c']);
     assert.equal(JSON.parse(context.localStorage.getItem('monitor_sim_robot_cursor_fixture')).event_id, 'c');
+
+    // v3.56.0: Realtime avisa a entrega; com o canal ativo, o intervalo vira verificação de 120 s.
+    assert.equal(subs.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(subs[0].changes)), [{event: 'INSERT', schema: 'public', table: 'sim_monitor_events'}]);
+    subs[0].onStatus(true, '');
+    const before = requests.length;
+    await intervals[0].fn();
+    assert.equal(requests.length, before, 'com Realtime ativo não deve consultar antes de 120 s');
+    const pushed = subs[0].onChange({type: 'INSERT', record: {}});
+    await flush();
+    assert.equal(requests.length, before + 1, 'aviso do Realtime deve disparar a leitura por cursor');
+    respond([event('d')]);
+    await pushed;
+    assert.deepEqual(alerts, ['b', 'c', 'd']);
 }
 
 async function testPortal() {
@@ -110,7 +126,7 @@ async function testComunicados() {
         {
             Date: {now: () => now},
             log() {},
-            comBuscarRecentes() {
+            comBuscarPainel() {
                 calls++;
                 return new Promise((_, failure) => {reject = failure;});
             }
