@@ -188,6 +188,8 @@ async function testG4Flex() {
     testTime();
     await testG4Flex();
     assert.match(source, /setInterval\(portalPoll,120000\)/);
-    assert.match(source, /APP_VERSION = "3\.57\.0"/);
+    // "Sobre e novidades" precisa contar a versão que está no ar.
+    const version = source.match(/APP_VERSION = "([\d.]+)"/)[1];
+    assert.ok(source.includes(`**${version} – `), `Falta a versão ${version} em Sobre e novidades`);
     console.log('OK: Realtime com join, token, heartbeat, reconexão, G4Flex sem polling de 3 s e Portais a cada 120 s.');
 })().catch(err => {console.error(err); process.exitCode = 1;});

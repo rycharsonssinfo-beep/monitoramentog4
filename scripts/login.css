@@ -1,388 +1,147 @@
+/* Telas antes do painel: entrar, recuperar senha, solicitar acesso, primeiro acesso e avisos de acesso.
+   Mesma linguagem do painel da TV: tinta azul-marinho, azul-petróleo na ação e vermelho só para o que pede correção. */
 .stApp {
+  --auth-ink: #0b2347;
+  --auth-soft: #4a6180;
+  --auth-line: #d9e4ef;
+  --auth-field: #7a90a8;
+  --auth-action: #0c5f73;
+  --auth-action-hover: #0a4c5d;
+  --auth-link: #1b5aa6;
+  --auth-error: #c4162f;
   color-scheme: light !important;
-  color: #16324a !important;
-  background: radial-gradient(ellipse at top left, #ddf5fa, transparent 58%), #f2f7fc !important;
+  color: var(--auth-ink) !important;
+  background: #eaf1f8 !important;
 }
 header[data-testid="stHeader"] { background: transparent !important; }
 div[data-testid="stToolbar"], section[data-testid="stSidebar"] { display: none !important; }
-.block-container { max-width: 640px !important; padding: 32px 20px !important; }
-.st-key-monitor_login_card {
-  background: #fff !important;
-  border: 1px solid #cbd9e7 !important;
-  border-radius: 20px !important;
-  padding: clamp(16px, 3vw, 30px) !important;
-  box-shadow: 0 16px 42px #174b7521 !important;
-}
-.stApp :is(h1, h2, h3, label, [data-testid="stWidgetLabel"]),
-.stApp :is(label, [data-testid="stWidgetLabel"]) p { color: #16324a !important; }
-.stApp [data-testid="stMarkdownContainer"] p { color: #16324a !important; }
-.stApp [data-testid="stCaptionContainer"] p { color: #465d74 !important; }
-.stApp [data-testid="stTextInput"] div:has(> input[data-testid="stTextInputField"]),
-.stApp :is([data-baseweb="input"], [data-baseweb="textarea"], [data-baseweb="select"] > div) {
-  background: #fff !important;
-  color: #16324a !important;
-  border-color: #829ab0 !important;
-}
-.stApp :is(input, textarea) {
-  color: #16324a !important;
-  -webkit-text-fill-color: #16324a !important;
-  background: #fff !important;
-}
-.stApp :is(input, textarea)::placeholder {
-  color: #516a82 !important;
-  -webkit-text-fill-color: #516a82 !important;
-  opacity: 1 !important;
-}
-.stApp [data-testid="stTextInput"] button {
-  background: #eaf3fb !important; color: #07539e !important;
-}
-.stApp [data-testid="stTextInput"] button :is(svg, [data-testid="stIconMaterial"]) { color: inherit !important; }
-.stApp [data-testid="stCheckbox"] :is(button, [data-testid="stTooltipIcon"]) {
-  color: #465d74 !important;
-}
-.stApp [data-testid="stCheckbox"] :is(button, [data-testid="stTooltipIcon"]) svg {
-  color: inherit !important;
-}
-[data-baseweb="popover"] :is([role="listbox"], [role="option"]),
-.stApp [role="combobox"] { background: #fff !important; color: #16324a !important; }
-[data-baseweb="popover"] [role="option"]:is(:hover, [aria-selected="true"]) { background: #ddedfc !important; }
-.stApp [role="radiogroup"] { gap: 8px !important; }
-.stApp [role="radiogroup"] label {
-  background: #f1f6fb !important;
-  border: 1px solid #b9cbdb !important;
-  border-radius: 10px;
-  padding: 8px 12px;
-  min-height: 44px;
-}
-.stApp [role="radiogroup"] label:has(input:checked) {
-  background: #ddedfc !important;
-  border-color: #07539e !important;
-}
-.stApp [data-testid="stCheckbox"] label > :is(div:first-child, span + div:not([data-testid])),
-.stApp [role="radiogroup"] label > div:first-child,
-.stApp [role="radiogroup"] label > span + div > div:first-child:not([data-testid]) {
-  background: #fff !important;
-  border-color: #526d86 !important;
-}
-.stApp [data-testid="stCheckbox"] label:has(input:checked) > :is(div:first-child, span + div:not([data-testid])),
-.stApp [role="radiogroup"] label:has(input:checked) > div:first-child,
-.stApp [role="radiogroup"] label:has(input:checked) > span + div > div:first-child:not([data-testid]) {
-  background: #07539e !important;
-  border-color: #07539e !important;
-}
-.stApp [role="radiogroup"] label:has(input:checked) > span + div > div:first-child > div {
-  background: #fff !important;
-}
-.stApp :is(button, a):focus-visible,
-.stApp [data-testid="stTextInput"] div:has(> input[data-testid="stTextInputField"]):focus-within,
-.stApp :is([data-baseweb="input"], [data-baseweb="textarea"], [data-baseweb="select"]):focus-within,
-.stApp :is([data-testid="stCheckbox"], [data-testid="stRadio"]) label:focus-within {
-  outline: 3px solid #07539e !important;
-  outline-offset: 3px !important;
-}
-.stApp [data-testid="stAlert"] :is(p, span), .stApp [data-testid="stSpinner"] :is(p, span) {
-  color: #16324a !important;
-}
-.stApp [data-testid="stAlert"] [role="alert"] { background: #eaf3fb !important; color: #16324a !important; }
-.stApp :is(.stButton, .stFormSubmitButton) button {
-  min-height: 44px;
-  border-radius: 10px;
-  border: 1px solid #93aec7 !important;
-  color: #123d65 !important;
-  background: #f0f6fc !important;
-  font-weight: 650;
-}
-.stApp :is(.stButton, .stFormSubmitButton) button :is(p, span) { color: inherit !important; }
-.stApp :is(.stButton, .stFormSubmitButton) button:hover { background: #ddedfc !important; }
-.stApp button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"],
-                 [kind="primary"], [kind="primaryFormSubmit"]) {
-  color: #fff !important;
-  background: #07539e !important;
-  border-color: #07539e !important;
-}
-.stApp button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"],
-                 [kind="primary"], [kind="primaryFormSubmit"]):hover { background: #064783 !important; }
-.stApp .st-key-monitor_login_card [data-testid="stForm"] { border: 0 !important; padding: 0 !important; }
-.auth-security-note { color: #465d74; font-size: 13px; margin: 6px 0 0; }
-.stApp .auth-reset-title { color: #16324a; font-size: clamp(24px, 3vw, 30px); line-height: 1.15; margin: 0; }
-.auth-brand { max-width: 450px; margin: 0 auto; }
-.auth-brand picture { display: block; margin: 0 0 14px; }
-.auth-brand img { display: block; width: 100%; height: auto; }
-.auth-brand h1 {
-  font-size: clamp(30px, 4.2vw, 52px);
-  font-weight: 900;
-  line-height: 1.06;
-  margin: 0;
-  letter-spacing: -.035em;
-}
-.stApp .auth-brand h1 { color: #0b315e !important; }
-.auth-brand h1 span { display: block; color: #0767b6; }
-.stApp .auth-brand .auth-brand-subtitle { color: #465d74 !important; font-size: 15px; margin: 10px 0 0; }
-.auth-brand-copy::after {
-  content: "";
-  display: block;
-  width: 54px;
-  height: 4px;
-  margin-top: 16px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #1bc1b6, #149fca);
-}
-@media (max-width: 780px) {
-  .st-key-monitor_login_layout [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .auth-brand) {
-    flex-direction: column; align-items: stretch !important; gap: 12px !important;
-  }
-  .st-key-monitor_login_layout [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .auth-brand) > [data-testid="stColumn"] {
-    width: 100% !important; min-width: 0 !important; flex: auto !important;
-  }
-  .auth-brand { margin: 0; max-width: none; display: flex; align-items: center; gap: 10px; }
-  .auth-brand picture { flex: 0 0 64px; margin: 0; }
-  .auth-brand h1 { font-size: clamp(19px, 4.5vw, 26px); }
-  .auth-brand h1 span { display: inline; }
-  .stApp .auth-brand .auth-brand-subtitle { margin-top: 5px; font-size: 13px; }
-  .auth-brand-copy::after { display: none; }
-}
 
-.auth-brand .auth-brand-logo { width: clamp(130px, 36%, 175px); height: auto; margin-bottom: 12px; }
-.st-key-monitor_login_card .st-key-monitor_recovery_action button {
-  border-color: #a6c1d8;
-  background: #f3f8fd;
-}
-.st-key-monitor_login_card .st-key-monitor_recovery_action button:hover {
-  background: #e3f1fb;
-  border-color: #74a6cb;
-}
-@media (max-width: 780px) {
-  .auth-brand .auth-brand-logo { width: 114px; margin-bottom: 5px; }
-}
+/* Blocos sem altura não somam espaço em branco */
+.stApp:has(.st-key-monitor_login_layout) [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > style:only-child),
+.stApp:has(.st-key-monitor_login_layout) .st-key-monitor_persistent_auth_bridge_v342 { position: absolute; }
 
-/* A composição premium aplica-se apenas ao portal de entrada. */
+/* Fundo calmo, sem linhas atrás do texto */
 .stApp:has(.st-key-monitor_login_layout) {
   background:
-    radial-gradient(ellipse 55% 60% at 85% -7%, #18d0df 0%, #078aa4 33%, transparent 79%),
-    radial-gradient(ellipse 38% 46% at 51% 42%, #0ec8dc 0%, #07799c 46%, transparent 97%),
-    radial-gradient(ellipse 45% 67% at 98% 54%, #2087a4 0%, transparent 92%),
-    linear-gradient(122deg, #031e3f 4%, #06395b 53%, #033050 80%, #041d39) !important;
-}
-.stApp:has(.st-key-monitor_login_layout)::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 47% 79% at 17% -24%, transparent 97.6%, #31eafbce 98%, #0c93ba65 98.3%, transparent 100%),
-    radial-gradient(ellipse 65% 62% at 63% 38%, transparent 97.2%, #60f3ffce 97.6%, #11c4db88 98%, #049bc64a 99%, transparent 100%),
-    radial-gradient(ellipse 48% 32% at 76% 126%, transparent 96.4%, #31dce8a5 97%, #079cbc80 97.8%, transparent 100%);
+    radial-gradient(ellipse 40% 52% at 26% 38%, #1fb6c64a, transparent 72%),
+    linear-gradient(118deg, #06193a 0%, #08335a 54%, #0c5f73 100%) !important;
 }
 .stApp:has(.st-key-monitor_login_layout) .block-container {
-  position: relative;
-  box-sizing: border-box;
-  max-width: 1560px !important;
-  padding: clamp(18px, 2.6vh, 40px) clamp(18px, 4.3vw, 74px) !important;
-}
-.st-key-monitor_login_layout [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .auth-brand) {
-  gap: clamp(22px, 4vw, 72px) !important;
-}
-.st-key-monitor_login_layout .auth-brand {
+  max-width: 1440px !important;
+  min-height: 100dvh;
   display: grid;
-  grid-template-areas: "art" "copy" "features";
-  gap: clamp(8px, 1.45vh, 18px);
-  max-width: 690px;
-  min-width: 0;
-  container-type: inline-size;
+  align-content: center;
+  padding: 24px clamp(20px, 5vw, 80px) !important;
 }
-.st-key-monitor_login_layout .auth-brand-art {
-  grid-area: art;
-  max-height: clamp(230px, 48vh, 455px);
-  object-fit: contain;
-  object-position: center;
-}
-.st-key-monitor_login_layout .auth-brand-copy { grid-area: copy; min-width: 0; }
-.st-key-monitor_login_layout .auth-brand-copy::before {
-  content: "";
+
+/* Marca */
+.auth-brand { max-width: 600px; margin-inline: auto; }
+.auth-brand-art {
   display: block;
-  width: clamp(42px, 5vw, 78px);
-  height: 7px;
-  margin-bottom: 7px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #00c6dc, #4af9f3);
+  width: min(100%, 560px);
+  height: auto;
+  max-height: 46vh;
+  object-fit: contain;
+  object-position: left center;
+  margin-bottom: 22px;
 }
-.st-key-monitor_login_layout .auth-brand-copy::after { display: none; }
-.stApp .st-key-monitor_login_layout .auth-brand h1 {
+.auth-brand h1 {
+  margin: 0;
+  padding: 0;
   color: #fff !important;
-  font-size: clamp(29px, 9.7cqi, 68px);
-  line-height: .99;
-  overflow-wrap: anywhere;
-  text-shadow: 0 4px 15px #00162e69;
+  font-size: clamp(30px, 4.2vw, 48px);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.08;
 }
-.st-key-monitor_login_layout .auth-brand h1 span { color: #32f4f1; }
-.stApp .st-key-monitor_login_layout .auth-brand .auth-brand-subtitle {
-  max-width: 48ch;
-  margin: 9px 0 0;
-  color: #f1faff !important;
-  font-size: clamp(14px, 1.3vw, 21px);
-  line-height: 1.28;
+.auth-brand h1 span { display: block; color: #5fe3e0; }
+.auth-brand .auth-brand-subtitle { max-width: 50ch; margin: 12px 0 0; color: #dbe9f4; font-size: 17px; line-height: 1.4; text-wrap: balance; }
+.auth-card-logo { display: block; width: 190px; height: auto; }
+
+.st-key-monitor_login_card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 38px 42px 30px !important;
+  gap: 18px !important;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 64px #03132c66;
 }
-.auth-brand-features {
-  grid-area: features;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  list-style: none;
-  padding: 0 !important;
-  margin: 4px 0 0 !important;
-}
-.auth-brand-features li {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 5px;
-  position: relative;
-  text-align: center;
-  padding-inline: 7px;
-  color: #f1faff;
-  font-size: clamp(12px, 1vw, 16px);
-  font-weight: 650;
+.st-key-monitor_login_card [data-testid="stForm"] { padding: 0; border: 0; }
+.st-key-monitor_login_card .auth-reset-title {
+  margin: 6px 0 14px;
+  padding: 0;
+  color: var(--auth-ink) !important;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -.015em;
   line-height: 1.15;
 }
-.auth-brand-features li + li::before {
-  content: "";
-  position: absolute;
-  inset: 12px auto 2px 0;
-  border-inline-start: 1px solid #55e2f078;
+.st-key-monitor_login_card [data-testid="stHeaderActionElements"],
+.st-key-monitor_login_card [data-testid="InputInstructions"] { display: none; }
+
+/* Campos */
+.stApp [data-testid="stWidgetLabel"] p { color: var(--auth-ink); font-size: 15px; font-weight: 600; }
+.stApp [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p { font-weight: 400; }
+.stApp [data-testid="stCaptionContainer"] { color: var(--auth-soft) !important; opacity: 1; }
+.stApp [data-testid="stCaptionContainer"] p { color: var(--auth-soft) !important; opacity: 1; }
+.stApp [data-testid="stTextInputRootElement"] {
+  min-height: 48px;
+  border: 1px solid var(--auth-field);
+  border-radius: 10px;
+  background: #fff;
 }
-.auth-icon,
-.st-key-monitor_login_mode_v336 label p::before,
-.st-key-monitor_login_card :is(.st-key-_monitor_login_email, .st-key-monitor_login_password) [data-testid="stWidgetLabel"] p::before {
-  font-family: "Material Symbols Rounded", "Material Symbols Outlined";
-  font-feature-settings: "liga";
-  font-weight: 400;
-  font-size: 22px;
-  line-height: 1;
-  white-space: nowrap;
-  flex: none;
+.stApp :is([data-testid="stTextInputRootElement"] > div, [data-baseweb="base-input"]) { background: transparent; }
+.stApp [data-testid="stTextInputRootElement"] input { min-height: 46px; background: transparent; color: var(--auth-ink); font-size: 16px; }
+.stApp [data-testid="stTextInputRootElement"] input::placeholder { color: #5b7088; opacity: 1; }
+.stApp :is([data-testid="stTextAreaRootElement"], [data-testid="stSelectbox"] :is([data-rac][role="group"], [data-baseweb="select"] > div)) { border: 1px solid var(--auth-field); background: #fff; }
+.stApp [data-testid="stSelectbox"] :is([data-rac][role="group"], [data-baseweb="select"] > div) { min-height: 48px; }
+.stApp :is([data-testid="stTextAreaRootElement"] textarea, [data-testid="stSelectbox"] input) { background: transparent; font-size: 16px; }
+.stApp [data-testid="stCheckbox"] label:has(input:not(:checked)) > :is(span:first-child, span + div:not([data-testid])) { border-color: var(--auth-field); }
+/* O preenchimento automático do navegador deixa de pintar o campo de lilás. */
+.stApp [data-testid="stTextInputRootElement"] input:-webkit-autofill {
+  -webkit-text-fill-color: var(--auth-ink);
+  -webkit-box-shadow: 0 0 0 100px #fff inset;
 }
-.auth-brand-features .auth-icon {
-  display: grid;
-  place-items: center;
-  width: clamp(38px, 3.6vw, 56px);
-  aspect-ratio: 1;
-  border-radius: 13px;
-  background: #054467;
-  color: #28efee;
-  font-size: clamp(24px, 2.4vw, 36px);
+.stApp [data-testid="stTextInputRootElement"] button { color: var(--auth-soft); background: transparent; }
+.stApp [data-testid="stTextInputRootElement"]:focus-within { border-color: var(--auth-link); outline: 3px solid #2166b84d; outline-offset: 0; }
+.stApp :is(button, a):focus-visible,
+.stApp [data-testid="stCheckbox"] label:has(input:focus-visible) { outline: 3px solid #2166b8; outline-offset: 2px; border-radius: 8px; }
+
+/* Erro: cor, ícone e campos marcados */
+.st-key-monitor_login_card [data-testid="stForm"]:has([data-testid="stAlertContentError"]) [data-testid="stTextInputRootElement"] {
+  border-color: var(--auth-error);
 }
-.st-key-monitor_login_card {
-  --auth-action: linear-gradient(165deg, #008396 0%, #005d76 28%, #062d51 82%);
-  min-width: 0;
-  border: 2px solid #f5feff !important;
-  border-radius: clamp(20px, 2.8vw, 45px) !important;
-  padding: clamp(19px, 2.7vw, 44px) !important;
-  background: radial-gradient(ellipse at 54% 47%, #fbfeff 0%, #f2faff 52%, #c9eafa 100%) !important;
-  box-shadow: 0 0 23px #32dff367, 0 20px 44px #0427436b, inset 0 0 10px #fff !important;
+.stApp [data-testid="stAlertContainer"] { padding: 12px 14px; border-radius: 10px; }
+.stApp [data-testid="stAlertContainer"] p { font-weight: 600; }
+
+/* Ações: uma principal, as outras como link */
+.st-key-monitor_login_card .st-key-monitor_login_actions { gap: 6px !important; }
+.stApp button:is([kind="primary"], [kind="primaryFormSubmit"]) {
+  min-height: 50px;
+  border: 0;
+  color: #fff;
+  background: var(--auth-action);
 }
-.st-key-monitor_login_card > [data-testid="stVerticalBlock"] { gap: clamp(8px, 1.5vh, 15px); }
-.stApp .st-key-monitor_login_card .auth-reset-title {
-  font-size: clamp(29px, 3.05vw, 49px);
-  font-weight: 850;
-  letter-spacing: -.04em;
-  color: #092c50 !important;
-  padding: 0;
-  margin: 0;
-}
-.st-key-monitor_login_mode_v336 [role="radiogroup"] { flex-wrap: wrap; gap: 10px !important; }
-.st-key-monitor_login_mode_v336 label {
-  padding: 9px clamp(10px, 1.35vw, 22px) !important;
-  border-radius: 13px !important;
-  min-height: clamp(44px, 6vh, 58px) !important;
-}
-.st-key-monitor_login_mode_v336 label p,
-.st-key-monitor_login_card :is(.st-key-_monitor_login_email, .st-key-monitor_login_password) [data-testid="stWidgetLabel"] p {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 750;
-}
-/* O ícone substitui apenas o desenho do rádio. */
-.st-key-monitor_login_mode_v336 [role="radiogroup"] label { position: relative; }
-.st-key-monitor_login_mode_v336 [role="radiogroup"] label > span:has(input[type="radio"]) {
-  position: absolute;
-  opacity: 0;
-}
-.st-key-monitor_login_mode_v336 label:first-child p::before { content: "person" / ""; }
-.st-key-monitor_login_mode_v336 label:nth-child(2) p::before { content: "person_add" / ""; }
-.stApp .st-key-monitor_login_mode_v336 label:has(input:checked) {
-  background: var(--auth-action) !important;
-  border-color: #13a6bd !important;
-  box-shadow: 0 4px 10px #078f9f3d;
-}
-.stApp .st-key-monitor_login_mode_v336 label:has(input:checked) :is(p, span) {
-  color: #fff !important;
-}
-.st-key-monitor_login_card .st-key-_monitor_login_email [data-testid="stWidgetLabel"] p::before { content: "mail" / ""; }
-.st-key-monitor_login_card .st-key-monitor_login_password [data-testid="stWidgetLabel"] p::before { content: "lock" / ""; }
-.st-key-monitor_login_card :is([data-baseweb="input"], div:has(> input[data-testid="stTextInputField"])) {
-  min-height: clamp(42px, 5.4vh, 53px);
-  border-radius: 12px;
-}
-.st-key-monitor_login_card [data-testid="stTextInput"] input {
-  min-height: clamp(42px, 5.4vh, 53px);
-}
-.stApp .st-key-monitor_login_card [data-testid="stCaptionContainer"] :is(p, span, small) { color: #405e79 !important; }
-.st-key-monitor_login_card .auth-login-intro {
-  margin: 0;
-  color: #405e79;
-  font-size: clamp(.9rem, 1.1vw, 1.12rem);
-  line-height: 1.35;
-}
-.stApp .st-key-monitor_login_card :is(button p, input, [data-testid="stWidgetLabel"] p, [role="radiogroup"] p) {
-  font-size: clamp(.92rem, 1.05vw, 1.1rem);
-}
-.st-key-monitor_login_card .st-key-monitor_login_actions button {
-  min-height: clamp(44px, 6vh, 58px);
-  border-radius: 13px;
-  white-space: normal;
-}
-.stApp .st-key-monitor_login_card button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"],
-  [kind="primary"], [kind="primaryFormSubmit"]) {
-  background: var(--auth-action) !important;
-  border-color: #159fba !important;
-  box-shadow: 0 3px 12px #00869935;
-}
-.stApp .st-key-monitor_login_card button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"],
-  [kind="primary"], [kind="primaryFormSubmit"]):hover {
-  background: linear-gradient(160deg, #007b90, #03486c 48%, #06294d) !important;
-}
-.st-key-monitor_login_card .auth-security-note {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border-top: 1px solid #a9c7de;
-  margin: 2px 0 0;
-  padding-top: clamp(10px, 2vh, 20px);
-  color: #193c5c;
-  font-size: .88rem;
-}
-@media (min-width: 781px) and (max-height: 800px) {
-  .stApp:has(.st-key-monitor_login_layout) .block-container { padding-block: 22px !important; }
-  .st-key-monitor_login_card { padding-block: clamp(16px, 3vh, 26px) !important; }
-}
+.stApp button:is([kind="primary"], [kind="primaryFormSubmit"]) p { font-size: 17px; font-weight: 700; }
+.stApp button:is([kind="primary"], [kind="primaryFormSubmit"]):hover { background: var(--auth-action-hover); }
+.stApp button:is([kind="tertiary"], [kind="tertiaryFormSubmit"]) { min-height: 40px; color: var(--auth-link); }
+.stApp button:is([kind="tertiary"], [kind="tertiaryFormSubmit"]) p { font-size: 15px; font-weight: 600; }
+.stApp button:is([kind="tertiary"], [kind="tertiaryFormSubmit"]):hover p { text-decoration: underline; text-underline-offset: 3px; }
+.st-key-monitor_login_card .st-key-monitor_request_row { padding-top: 14px; border-top: 1px solid var(--auth-line); }
+.auth-request-note { margin: 0; color: var(--auth-soft); font-size: 15px; }
+
+/* Celular: o formulário vem primeiro; a ilustração vira um selo ao lado do título */
 @media (max-width: 780px) {
-  .stApp:has(.st-key-monitor_login_layout) .block-container { padding: 20px 14px 30px !important; }
-  .st-key-monitor_login_layout [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .auth-brand) { gap: 16px !important; }
-  .st-key-monitor_login_layout .auth-brand {
-    align-items: center;
-    gap: 6px 10px;
-    padding: 0 2px;
-  }
-  .st-key-monitor_login_layout .auth-brand-art { width: min(100%, 225px); max-height: 150px; justify-self: center; }
-  .st-key-monitor_login_layout .auth-brand-copy::before { display: none; }
-  .stApp .st-key-monitor_login_layout .auth-brand h1 { font-size: clamp(19px, 5cqi, 33px); }
-  .stApp .st-key-monitor_login_layout .auth-brand .auth-brand-subtitle { margin-top: 5px; font-size: .83rem; }
-  .auth-brand-features { margin-top: 6px !important; }
-  .auth-brand-features li { padding-inline: 4px; font-size: max(.7rem, 12px); }
-  .auth-brand-features .auth-icon { width: 34px; font-size: 21px; }
-}
-@media (max-width: 400px) {
-  .auth-brand-features { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
-  .auth-brand-features li:nth-child(odd)::before { display: none; }
+  .stApp:has(.st-key-monitor_login_layout) .block-container { align-content: start; padding: 20px 16px 28px !important; }
+  .st-key-monitor_login_layout [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .auth-brand) { gap: 16px; }
+  .auth-brand { display: flex; align-items: center; gap: 14px; }
+  .auth-brand-art { flex: none; width: 104px; margin: 0; }
+  .auth-brand h1 { font-size: 23px; line-height: 1.12; }
+  .auth-brand .auth-brand-subtitle { display: none; }
+  .st-key-monitor_login_card { max-width: none; padding: 24px 20px 20px !important; gap: 14px !important; border-radius: 16px; }
+  .st-key-monitor_login_card .auth-reset-title { font-size: 25px; }
+  .auth-card-logo { width: 160px; }
 }

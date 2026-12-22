@@ -36,7 +36,7 @@ Usa `resumo.matriz_horaria`, só do dia atual. Aparece na sobra abaixo do grupo 
 
 ## Filtros e botões
 
-Unidade, Lista/Cards, Situação, Pesquisar, Indicadores e a troca de layout descem com a barra de controles quando o mouse chega à borda do topo (ou de baixo, se o perfil usa a barra embaixo). Ficam abertos durante o uso e recolhem depois de sair, ou após 15 s sem uso. Com **Ocultar controles** desligado no perfil, ficam sempre visíveis.
+Unidade, Lista/Cards, Situação, Pesquisar, Indicadores e a troca de layout descem com a barra de controles quando o mouse chega à borda do topo (ou de baixo, se o perfil usa a barra embaixo). Ficam abertos durante o uso e recolhem depois de sair, ou após 15 s sem uso. Com **Recolher a barra de controles** desligado no perfil, ficam sempre visíveis.
 
 Filtro ligado aparece na faixa do topo: `Mostrando só: Várzea Alegre`.
 
