@@ -27,6 +27,15 @@ const G4FlexEscala = (() => {
         return hours * 60 + minutes;
     }
 
+    const clockOf = minute => String(Math.floor(minute / 60) % 24).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+
+    // Durações publicadas pelo robô: "01h:06min" ou "00:12:55". Devolve minutos inteiros.
+    function durationMinutes(value) {
+        const text = clean(value);
+        const match = /^(\d{1,3})\s*h\s*:?\s*(\d{1,2})/i.exec(text) ?? /^(\d{1,3}):(\d{2}):\d{2}$/.exec(text);
+        return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    }
+
     function normalizeWindow(window) {
         const { id, label, start, end, reason } = window ?? {};
         if (![id, label, start, end, reason].every(value => typeof value === 'string' && value.trim())) return null;
@@ -140,6 +149,40 @@ const G4FlexEscala = (() => {
         );
     }
 
+    // Situação de cada janela no dia: 'next', 'now' ou 'past'. Fora dos dias da escala, tudo é 'next'.
+    function windowStates(config, now = Date.now()) {
+        const scale = normalize(config);
+        const local = localTime(now);
+        const scheduled = Boolean(local) && scale.enabled && scale.weekdays.includes(local.weekday);
+        return new Map(scale.groups.map(group => [group.id, group.windows.map(window => ({
+            ...window,
+            state: !scheduled || local.minute < minuteOf(window.start) ? 'next'
+                : local.minute < minuteOf(window.end) ? 'now' : 'past',
+        }))]));
+    }
+
+    // Volta prevista = início real da pausa + duração da janela com o mesmo motivo, a mais próxima do início.
+    // O atraso só conta depois da tolerância e é medido na hora da leitura, não na do navegador.
+    function pauseReturn(agent, config, capturedAt) {
+        const scale = normalize(config);
+        const capture = localTime(capturedAt);
+        const paused = durationMinutes(agent?.tempo_pausa || agent?.tempo_valor);
+        if (agent?.status !== 'pausado' || paused === null || !capture ||
+            !scale.enabled || !scale.weekdays.includes(capture.weekday)) return null;
+        const groupId = groupFor(agent, scale);
+        const startedAt = capture.minute - paused;
+        if (startedAt < 0) return null;
+        const reason = normalizedName(agent.motivo_pausa);
+        const distance = item => Math.abs(startedAt - minuteOf(item.start));
+        const [window] = (scale.groups.find(group => group.id === groupId)?.windows ?? [])
+            .filter(item => normalizedName(item.reason) === reason)
+            .sort((a, b) => distance(a) - distance(b));
+        if (!window || hasException(scale, agent, groupId, { ...window, date: capture.date })) return null;
+        const length = minuteOf(window.end) - minuteOf(window.start);
+        const extra = paused - length;
+        return { time: clockOf(startedAt + length), overdue: extra > 0, late: extra > scale.grace_minutes ? extra : 0 };
+    }
+
     function createTracker() {
         let lastTimestamp = -Infinity;
         let lastDate = '';
@@ -207,7 +250,10 @@ const G4FlexEscala = (() => {
         };
     }
 
-    return { defaults, normalize, agentKey, memberGroup, groupFor, currentWindows, createTracker };
+    return {
+        defaults, normalize, agentKey, memberGroup, groupFor, durationMinutes,
+        currentWindows, windowStates, pauseReturn, createTracker,
+    };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = G4FlexEscala;

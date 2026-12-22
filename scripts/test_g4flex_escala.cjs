@@ -77,7 +77,45 @@ assert.equal(evaluate(defaults, { ...row, resumo: { voz_status: 'offline' }, ate
 assert.equal(evaluate(defaults, { ...row, recebido_em: at, capturado_em: time('10') }).size, 0);
 assert.equal(evaluate(defaults, snapshot(active(time('59', '58'))), '2026-11-24T17:00:00Z').size, 0);
 
+// Volta da pausa: início real + duração da janela; atraso só depois da tolerância de 5 minutos.
+const { durationMinutes, pauseReturn, windowStates } = scale;
+assert.equal(durationMinutes('01h:06min'), 66);
+assert.equal(durationMinutes('5h48'), 348);
+assert.equal(durationMinutes('00:12:55'), 12);
+assert.equal(durationMinutes('12:55'), null, 'sem hora explícita o formato é ambíguo');
+assert.equal(durationMinutes(''), null);
+const back = (capturedAt, props, config = defaults) => pauseReturn({
+    ...agent, status: 'pausado', motivo_pausa: 'Almoço', ...props,
+}, config, capturedAt);
+assert.deepEqual(back('2026-11-24T16:51:00Z', { tempo_pausa: '00h:48min' }), { time: '14:03', overdue: false, late: 0 });
+assert.deepEqual(back('2026-11-24T17:03:00Z', { tempo_pausa: '01h:00min' }), { time: '14:03', overdue: false, late: 0 });
+assert.deepEqual(back('2026-11-24T17:08:00Z', { tempo_pausa: '01h:05min' }), { time: '14:03', overdue: true, late: 0 });
+assert.deepEqual(back('2026-11-24T17:09:00Z', { tempo_pausa: '01h:06min' }), { time: '14:03', overdue: true, late: 6 });
+assert.deepEqual(back('2026-11-24T17:09:00Z', { tempo_pausa: '01h:06min' }, { grace_minutes: 10 }), { time: '14:03', overdue: true, late: 0 });
+assert.deepEqual(back('2026-11-24T13:20:00Z', { motivo_pausa: 'lanche', tempo_pausa: '00h:12min' }), { time: '10:23', overdue: false, late: 0 });
+// Quem sai fora do horário combinado continua com a duração daquela pausa.
+assert.deepEqual(back('2026-11-24T17:09:00Z', { tempo_pausa: '02h:04min' }), { time: '13:05', overdue: true, late: 64 });
+assert.deepEqual(back('2026-11-24T18:00:00Z', { tempo_pausa: '00h:20min' }), { time: '15:40', overdue: false, late: 0 });
+assert.deepEqual(back('2026-11-24T19:50:00Z', { motivo_pausa: 'Lanche', tempo_pausa: '00h:10min' }), { time: '16:55', overdue: false, late: 0 });
+// Sem base na escala o painel não afirma horário: outro motivo, pessoa sem grupo, pausa de ontem, fim de semana ou exceção.
+assert.equal(back('2026-11-24T16:51:00Z', { motivo_pausa: 'Reunião', tempo_pausa: '00h:48min' }), null);
+assert.equal(back('2026-11-24T16:51:00Z', { nome: 'Pessoa Nova', tempo_pausa: '00h:48min' }), null);
+assert.equal(back('2026-11-24T11:00:00Z', { tempo_pausa: '15h:20min' }), null);
+assert.equal(back('2026-11-28T16:51:00Z', { tempo_pausa: '00h:48min' }), null);
+assert.equal(back('2026-11-24T16:51:00Z', { tempo_pausa: '' }), null);
+assert.equal(back('2026-11-24T16:51:00Z', { status: 'ativo', tempo_pausa: '00h:48min' }), null);
+assert.equal(back('2026-11-24T16:51:00Z', { tempo_pausa: '00h:48min' }, { enabled: false }), null);
+assert.equal(back('2026-11-24T16:51:00Z', { tempo_pausa: '00h:48min' }, { exceptions: [{ date: '2026-11-24', agent_id: '42' }] }), null);
+const tarde = { exceptions: [{ date: '2026-11-24', window: 'lanche-tarde', agent_id: '42' }] };
+assert.equal(back('2026-11-24T18:20:00Z', { motivo_pausa: 'Lanche', tempo_pausa: '00h:05min' }, tarde), null);
+assert.equal(back('2026-11-24T13:20:00Z', { motivo_pausa: 'Lanche', tempo_pausa: '00h:05min' }, tarde).time, '10:30', 'a exceção vale só para a janela indicada');
+const states = at => windowStates(defaults, at).get('2').map(item => item.state);
+assert.deepEqual(states('2026-11-24T12:00:00Z'), ['next', 'next', 'next']);
+assert.deepEqual(states('2026-11-24T16:00:00Z'), ['past', 'now', 'next']);
+assert.deepEqual(states('2026-11-24T17:00:00Z'), ['past', 'past', 'next']);
+assert.deepEqual(states('2026-11-28T16:10:00Z'), ['next', 'next', 'next'], 'sábado não tem escala');
+
 const browser = vm.createContext({ G4FlexEscalaPadrao: defaults });
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'g4flex_escala.js'), 'utf8'), browser);
 assert.equal(vm.runInContext("G4FlexEscala.groupFor({ nome: 'André Bitu' })", browser), '2');
-console.log('OK: grupos, Fortaleza, janelas e pausas, snapshots, exceções, voz e uso no navegador.');
+console.log('OK: grupos, Fortaleza, janelas e pausas, volta prevista, atraso, snapshots, exceções, voz e uso no navegador.');

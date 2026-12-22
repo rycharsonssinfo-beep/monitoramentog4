@@ -191,6 +191,7 @@ def render_escala(st, value, profile_id):
             grace = st.number_input(
                 "Tolerância para o aviso (minutos)", min_value=0, max_value=60, step=1,
                 value=current["grace_minutes"], key=f"{key}_grace",
+                help="Vale para o aviso de pausa pendente e para o destaque de atraso na volta da pausa.",
             )
             weekdays = st.multiselect(
                 "Dias em que os avisos devem aparecer", options=list(_DIAS),
