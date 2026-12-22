@@ -1,6 +1,6 @@
 /* G4Flex - página informativa de indicadores. Visível apenas sob ação do usuário. */
 .g4f-insights[hidden]{display:none!important}
-.g4f-insights{position:fixed;inset:0;z-index:9000;background:#f2f6fd;color:#14385d;font-family:inherit;overflow:hidden}
+.g4f-insights{position:absolute;inset:0;z-index:9000;background:#f2f6fd;color:#14385d;font-family:inherit;overflow:hidden}
 .g4f-insights-content{width:100%;height:100%;display:flex;flex-direction:column;min-height:0}
 .g4f-insights .g4f-report-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px clamp(16px,2vw,38px);background:linear-gradient(112deg,#0b376f,#10599e);color:#fff}
 .g4f-insights .g4f-report-eyebrow{font-size:10px;letter-spacing:.12em;opacity:.8;font-weight:850;margin-bottom:5px}
@@ -57,7 +57,6 @@
 /* G4Flex: ações únicas, sem sobreposição entre Layout S&S e Layout G4Flex. */
 .g4f-board .g4f-top-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
 .g4f-board .g4f-top-actions>.g4f-insights-trigger{order:-1;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:8px 13px!important;border-radius:9px!important;flex-shrink:0;position:relative;inset:auto}
-.g4f-board .ss-heading-tools .g4f-insights-trigger{display:none!important}
 @media(max-width:900px){.g4f-board .g4f-top-actions{gap:6px}.g4f-board .g4f-top-actions>.g4f-insights-trigger{padding:7px 9px!important}}
 /* Tooltip personalizado: visível na foto ou no nome, com limite de altura para filas numerosas. */
 .g4f-queue-tooltip[hidden]{display:none!important}

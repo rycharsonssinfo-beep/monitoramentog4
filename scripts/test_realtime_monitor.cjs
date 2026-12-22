@@ -188,6 +188,6 @@ async function testG4Flex() {
     testTime();
     await testG4Flex();
     assert.match(source, /setInterval\(portalPoll,120000\)/);
-    assert.match(source, /APP_VERSION = "3\.56\.0"/);
+    assert.match(source, /APP_VERSION = "3\.57\.0"/);
     console.log('OK: Realtime com join, token, heartbeat, reconexão, G4Flex sem polling de 3 s e Portais a cada 120 s.');
 })().catch(err => {console.error(err); process.exitCode = 1;});
