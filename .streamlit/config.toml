@@ -1,2 +1,27 @@
 [server]
 enableStaticServing = true
+
+[theme]
+base = "light"
+primaryColor = "#0c5f73"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f7fb"
+textColor = "#0b2347"
+linkColor = "#1b5aa6"
+borderColor = "#c6d4e3"
+baseRadius = "10px"
+buttonRadius = "10px"
+redColor = "#c4162f"
+redTextColor = "#8e1023"
+redBackgroundColor = "#fdebed"
+yellowColor = "#e6a817"
+yellowTextColor = "#6b4600"
+yellowBackgroundColor = "#fff3d6"
+greenColor = "#0f7348"
+greenTextColor = "#0b5c39"
+greenBackgroundColor = "#e2f5ea"
+blueColor = "#2166b8"
+blueTextColor = "#164a87"
+blueBackgroundColor = "#e6f0fb"
+grayTextColor = "#4a6180"
+grayBackgroundColor = "#eaf0f6"
