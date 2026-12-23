@@ -69,7 +69,9 @@ assert.equal(day(undefined), null);
 assert.equal(day([{ horario: '08:00 - 09:00', atendidas: 0, nao_atendidas: 0 }]), null);
 assert.equal(tv.hourly(null, now), null);
 const markup = tv.hourlyMarkup(chart);
-assert.match(markup, /26 atendidas[\s\S]*11 não atendidas/);
+assert.match(markup, /<h3>37 conversas abertas hoje<\/h3>[\s\S]*26 atendidas[\s\S]*11 não atendidas/);
+assert.match(tv.hourlyMarkup(day([{ horario: '08:00 - 09:00', atendidas: 1, nao_atendidas: 0 }])),
+    /1 conversa aberta hoje[\s\S]*1 atendida<[\s\S]*0 não atendidas</);
 assert.match(markup, /title="10h: 13 atendidas e 8 não atendidas"/);
 assert.match(markup, /--ss-share:0\.6190/);
 assert.equal((markup.match(/ss-hourly__bar--missed/g) || []).length, 2, 'valor zero não desenha barra');

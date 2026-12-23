@@ -127,11 +127,13 @@ const G4FlexTv = (() => {
     function hourlyMarkup({ columns, answered, missed, peak }) {
         const bar = (kind, value) => value
             ? `<i class="ss-hourly__bar ss-hourly__bar--${kind}" style="--ss-share:${(value / peak).toFixed(4)}"></i>` : '';
+        const opened = answered + missed;
+        const plural = value => value === 1 ? '' : 's';
         const summary = columns.filter(column => column.total)
             .map(column => `${column.hour}h: ${column.answered} atendidas e ${column.missed} não atendidas`).join('; ');
-        return `<header class="ss-hourly__head"><h3>Conversas de hoje, por hora</h3>
-            <span class="ss-hourly__key ss-hourly__key--answered">${answered} atendidas</span>
-            <span class="ss-hourly__key ss-hourly__key--missed">${missed} não atendidas</span></header>
+        return `<header class="ss-hourly__head"><h3>${opened} conversa${plural(opened)} aberta${plural(opened)} hoje</h3>
+            <span class="ss-hourly__key ss-hourly__key--answered">${answered} atendida${plural(answered)}</span>
+            <span class="ss-hourly__key ss-hourly__key--missed">${missed} não atendida${plural(missed)}</span></header>
             <div class="ss-hourly__plot" role="img" aria-label="${summary}">${columns.map(column =>
                 `<div class="ss-hourly__column" title="${column.hour}h: ${column.answered} atendidas e ${column.missed} não atendidas">
                 <div class="ss-hourly__bars">${column.total ? `<b>${column.total}</b>` : ''}${bar('missed', column.missed)}${bar('answered', column.answered)}</div>

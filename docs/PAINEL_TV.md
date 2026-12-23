@@ -30,9 +30,13 @@ O robô confirma a leitura a cada 12 s, por isso 2 min sem nada é parada. Indic
 - Vermelho é só para o que pede ação agora: conversa atribuída, fila, atraso e dados parados.
 - Ligação roxa, pausa amarela e atribuição vermelha, com a barra lateral junto à foto. Quando há mais de um estado, a linha segue a ordem ligação, pausa, atribuição.
 
-## Conversas de hoje, por hora
+## Conversas abertas hoje
 
-Usa `resumo.matriz_horaria`, só do dia atual. Aparece na sobra abaixo do grupo menor, a partir de 230 px livres, e sai quando os atendentes ocupam o espaço, há mais de uma página ou a lista rola.
+Usa `resumo.matriz_horaria`, só do dia atual. A coluna é atendidas + não atendidas, que no G4Flex dá o mesmo que abertas na hora.
+
+As encerradas ficam fora do gráfico de propósito: contam na hora em que a conversa termina, incluem as não atendidas que saíram da fila e as que vieram de antes das 8h. Ao lado das atendidas, parecem um erro de soma. A conta que fecha é abertas + vindas de antes = encerradas + em atendimento + aguardando.
+
+O gráfico aparece na sobra abaixo do grupo menor, a partir de 230 px livres, e sai quando os atendentes ocupam o espaço, há mais de uma página ou a lista rola.
 
 ## Filtros e botões
 

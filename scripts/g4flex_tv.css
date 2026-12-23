@@ -342,7 +342,7 @@
 .g4f-board.g4f-ss-mode .ss-footer { color: var(--ss-ink-soft); font-size: max(11px, .73vw); }
 .g4f-board.g4f-ss-mode .ss-footer[hidden] { display: none; }
 
-/* Conversas de hoje, por hora. */
+/* Conversas abertas hoje, por hora. */
 .g4f-board.g4f-ss-mode .ss-hourly {
     display: flex;
     flex: 1 1 0;
