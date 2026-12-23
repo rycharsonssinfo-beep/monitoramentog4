@@ -48,8 +48,10 @@
     overflow-x: auto;
 }
 
-.g4f-board.g4f-ss-mode .ss-list--grouped.ss-single-column .ss-group-table-wrap .ss-attendants-table {
-    min-width: 660px;
+@media (min-width: 721px) {
+    .g4f-board.g4f-ss-mode .ss-list--grouped.ss-single-column .ss-group-table-wrap .ss-attendants-table {
+        min-width: 660px;
+    }
 }
 
 .g4f-board.g4f-ss-mode .ss-list--grouped .ss-group-head {
@@ -146,9 +148,5 @@
     .g4f-board.g4f-ss-mode .ss-list--grouped .ss-list-columns {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto;
-    }
-
-    .g4f-board.g4f-ss-mode .ss-list--grouped .ss-group-table-wrap .ss-attendants-table {
-        min-width: 660px;
     }
 }

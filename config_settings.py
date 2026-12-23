@@ -117,8 +117,25 @@ def write_portal_cache(path, expected_revision, cache, lock):
             atomic_write(path, updated)
 
 
+# Opções que valem para todos os perfis. Ficam no banco porque o disco do Streamlit pode ser apagado a qualquer reinício.
+SHARED_SETTINGS = ("ticker", "sim_alerts", "portais")
+
+
 def profile_settings(config):
-    return {key: config[key] for key in ("profiles", "default_profile_id")}
+    """O que vai para o banco. O cache do S&S Conecta fica de fora: cada servidor refaz o seu."""
+    settings = {key: config[key] for key in ("profiles", "default_profile_id")}
+    settings.update((key, config[key]) for key in SHARED_SETTINGS if key in config)
+    if "ticker" in settings:
+        settings["ticker"] = {key: value for key, value in settings["ticker"].items() if key != "portal_cache"}
+    return settings
+
+
+def merge_settings(local, saved):
+    """Aplica o que veio do banco sobre a configuração deste servidor, mantendo o cache do S&S Conecta."""
+    merged = {**local, **saved}
+    if "ticker" in saved:
+        merged["ticker"] = {**saved["ticker"], "portal_cache": local["ticker"]["portal_cache"]}
+    return merged
 
 
 def read_profiles(request):

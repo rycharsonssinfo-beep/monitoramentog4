@@ -11,8 +11,8 @@ from urllib.error import HTTPError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from config_settings import (
-    ConfigConflict, config_changes, matches_search, normalize_profile_access, profile_settings, read_profiles,
-    revision, write_config, write_portal_cache, write_profiles,
+    ConfigConflict, config_changes, matches_search, merge_settings, normalize_profile_access, profile_settings,
+    read_profiles, revision, write_config, write_portal_cache, write_profiles,
 )
 
 
@@ -89,7 +89,9 @@ class PersistentProfilesTest(unittest.TestCase):
         self.config = {
             "profiles": {"suporte": {"nome": "Suporte"}, "gestao": {"nome": "Gestão"}},
             "default_profile_id": "gestao",
-            "ticker": {"enabled": True},
+            "ticker": {"enabled": True, "agenda": [{"titulo": "Visita"}], "portal_cache": {"last_sync": "2026-12-23T08:00:00"}},
+            "sim_alerts": {"enabled": True, "audio_volume": 60},
+            "portais": {"enabled": False},
         }
         self.settings = profile_settings(self.config)
 
@@ -110,9 +112,29 @@ class PersistentProfilesTest(unittest.TestCase):
         method, path, payload = request.call_args.args
         self.assertEqual((method, path), ("POST", "monitor_profiles"))
         self.assertEqual(payload, {"id": 1, "revision": saved_revision, "settings": self.settings})
-        self.assertNotIn("ticker", payload["settings"])
         new_session = Mock(return_value=[payload])
         self.assertEqual(read_profiles(new_session), (saved_revision, self.settings))
+
+    def test_shared_settings_go_to_the_database_without_the_portal_cache(self):
+        self.assertEqual(self.settings["ticker"], {"enabled": True, "agenda": [{"titulo": "Visita"}]})
+        self.assertEqual(self.settings["sim_alerts"], self.config["sim_alerts"])
+        self.assertEqual(self.settings["portais"], {"enabled": False})
+        self.assertIn("portal_cache", self.config["ticker"])
+
+    def test_wiped_server_gets_the_shared_settings_back(self):
+        vazio = {
+            "profiles": {"novo": {"nome": "Suporte"}}, "default_profile_id": "novo",
+            "ticker": {"enabled": False, "agenda": [], "portal_cache": {"last_sync": ""}},
+            "sim_alerts": {"enabled": False}, "portais": {"enabled": False},
+        }
+        recuperada = merge_settings(vazio, self.settings)
+        self.assertEqual(profile_settings(recuperada), self.settings)
+        self.assertEqual(recuperada["ticker"]["portal_cache"], {"last_sync": ""})
+
+    def test_database_saved_before_3_59_keeps_the_server_copy(self):
+        antiga = {key: self.settings[key] for key in ("profiles", "default_profile_id")}
+        self.assertEqual(read_profiles(Mock(return_value=[{"revision": "r1", "settings": antiga}])), ("r1", antiga))
+        self.assertEqual(merge_settings(self.config, antiga), self.config)
 
     def test_stale_edit_cannot_replace_profiles(self):
         request = Mock()

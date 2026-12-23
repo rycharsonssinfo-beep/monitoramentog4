@@ -121,7 +121,7 @@
 .g4f-board.g4f-ss-mode .ss-tile--urgent { border-color: var(--ss-act); background: var(--ss-act); color: #fff; }
 
 /* Filtros e layouts. Com "Ocultar controles" ligado, descem sobre o painel junto com a barra do monitor;
-   desligado, ficam fixos abaixo dos indicadores. */
+   desligado, ficam fixos abaixo dos indicadores. No celular ficam recolhidos em um botão, sempre na página. */
 .g4f-board.g4f-ss-mode .ss-toolbar {
     --ss-control-text: clamp(12px, .95vw, 14px);
     display: block;
@@ -133,16 +133,19 @@
     background: #fff;
     box-shadow: none;
 }
-body.controls-overlay .g4f-board.g4f-ss-mode .ss-toolbar {
-    position: absolute;
-    z-index: 60;
-    inset: 8px var(--ss-edge) auto;
-    margin: 0;
-    box-shadow: 0 14px 34px #08234750;
-    animation: ss-toolbar-in .16s ease-out;
+.g4f-board.g4f-ss-mode .ss-toolbar-toggle { display: none; }
+@media (min-width: 1001px), (min-width: 721px) and (min-height: 501px) {
+    body.controls-overlay .g4f-board.g4f-ss-mode .ss-toolbar {
+        position: absolute;
+        z-index: 60;
+        inset: 8px var(--ss-edge) auto;
+        margin: 0;
+        box-shadow: 0 14px 34px #08234750;
+        animation: ss-toolbar-in .16s ease-out;
+    }
+    body.bar-bottom.controls-overlay .g4f-board.g4f-ss-mode .ss-toolbar { inset: auto var(--ss-edge) 8px; }
+    body.controls-hidden .g4f-board.g4f-ss-mode .ss-toolbar { display: none; }
 }
-body.bar-bottom.controls-overlay .g4f-board.g4f-ss-mode .ss-toolbar { inset: auto var(--ss-edge) 8px; }
-body.controls-hidden .g4f-board.g4f-ss-mode .ss-toolbar { display: none; }
 @keyframes ss-toolbar-in { from { opacity: 0; transform: translateY(-8px); } }
 
 .g4f-board.g4f-ss-mode .ss-toolbar-actions {
@@ -412,9 +415,126 @@ body.controls-hidden .g4f-board.g4f-ss-mode .ss-toolbar { display: none; }
     .g4f-board.g4f-ss-mode .ss-tile:nth-child(n + 4) { grid-column: span 3; }
 }
 @media (max-width: 600px) {
-    .g4f-board.g4f-ss-mode .ss-tile:nth-child(n) { grid-column: span 3; }
+    .g4f-board.g4f-ss-mode .ss-tile:nth-child(n) { grid-column: span 3; gap: 7px; padding-inline: 10px; }
     .g4f-board.g4f-ss-mode .ss-tile:first-child { grid-column: 1 / -1; }
-    .g4f-board.g4f-ss-mode .ss-toolbar .g4f-top-actions { flex-wrap: wrap; }
+}
+@media (max-width: 380px) {
+    .g4f-board.g4f-ss-mode .ss-tile:nth-child(n) { gap: 6px; }
+    .g4f-board.g4f-ss-mode .ss-tile svg { width: 18px; height: 18px; }
+    .g4f-board.g4f-ss-mode .ss-tile strong { font-size: 26px; }
+}
+
+/* Celular, em pé ou deitado: a página inteira rola e os filtros abrem no lugar, sem cobrir os indicadores.
+   A mesma medida está em ssPageScrolls, no main.py. */
+@media (max-width: 720px), (max-width: 1000px) and (max-height: 500px) {
+    .g4f-board.g4f-ss-mode .ss-main { overflow-y: auto; }
+    .g4f-board.g4f-ss-mode .ss-main > :is(.ss-list, .ss-cards):nth-child(n) { flex: none; overflow: visible; }
+
+    .g4f-board.g4f-ss-mode .ss-toolbar { padding: 0; }
+    .g4f-board.g4f-ss-mode .ss-toolbar-toggle {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 46px;
+        padding: 6px 14px;
+        border: 0;
+        border-radius: inherit;
+        background: none;
+        color: var(--ss-ink);
+        font: inherit;
+        font-size: 15px;
+        font-weight: 600;
+        text-align: start;
+        cursor: pointer;
+    }
+    .g4f-board.g4f-ss-mode .ss-toolbar-toggle span:not(:empty) {
+        min-width: 0;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #ffd466;
+        color: #3d2a00;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+    .g4f-board.g4f-ss-mode .ss-toolbar-toggle::after {
+        content: "";
+        flex: none;
+        width: 8px;
+        height: 8px;
+        margin: -4px 4px 0 auto;
+        border: solid var(--ss-ink-soft);
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+    .g4f-board.g4f-ss-mode .ss-toolbar-toggle[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+    .g4f-board.g4f-ss-mode .ss-toolbar-toggle[aria-expanded="false"] + .ss-toolbar-actions { display: none; }
+    .g4f-board.g4f-ss-mode .ss-toolbar-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 10px;
+        padding: 4px 14px 14px;
+    }
+    .g4f-board.g4f-ss-mode .ss-toolbar-actions > .ss-filter-group:nth-child(n) { flex-flow: column nowrap; align-items: stretch; gap: 5px; justify-self: stretch; }
+    .g4f-board.g4f-ss-mode .ss-toolbar-actions > :is(:first-child, .ss-filter-group--search, .g4f-top-actions) { grid-column: 1 / -1; }
+    .g4f-board.g4f-ss-mode .ss-toolbar .ss-filter-group:nth-child(n) .ss-filter-label { display: block; font-size: 13px; }
+    .g4f-board.g4f-ss-mode .ss-toolbar :is(.ss-office-filters, .ss-view-switch, .g4f-layout-switch) { display: flex; flex-wrap: wrap; }
+    .g4f-board.g4f-ss-mode .ss-toolbar :is(.ss-office-filters, .ss-view-switch, .g4f-layout-switch) button { flex: 1 0 auto; height: 40px; font-size: 14px; }
+    .g4f-board.g4f-ss-mode .ss-toolbar .ss-filter-group:nth-child(n) :is(.ss-filter-select, input) { width: 100%; height: 48px; font-size: 16px; }
+    .g4f-board.g4f-ss-mode .ss-toolbar .g4f-top-actions { flex-wrap: wrap; gap: 10px; }
+    .g4f-board.g4f-ss-mode .ss-toolbar .g4f-top-actions > * { flex: 1 0 auto; }
+    .g4f-board.g4f-ss-mode .ss-toolbar .g4f-insights-trigger { min-height: 48px; font-size: 14px !important; }
+}
+
+/* Celular em pé: cada atendente cabe na largura, com o status e o tempo abaixo do nome. */
+@media (max-width: 720px) {
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table { display: block; min-width: 0; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table :is(thead, tbody) { display: block; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table :is(thead, tbody) tr {
+        display: grid;
+        grid-template-columns: minmax(0, auto) minmax(min-content, 1fr) 40px 58px 48px;
+        align-items: center;
+        gap: 6px 4px;
+        height: auto;
+        max-height: none;
+        padding: 10px 6px 10px 14px;
+        border-bottom: 1px solid var(--ss-line);
+    }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tbody tr:last-child { border-bottom: 0; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table thead tr { padding-block: 0; background: #f4f8fc; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr :is(th, td):nth-child(n) {
+        display: block;
+        grid-row: 1 / 3;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+    }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr :is(th, td):first-child { grid-area: 1 / 1 / 2 / 3; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr td:nth-child(2) { grid-area: 2 / 1; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr td:nth-child(6) { grid-area: 2 / 2; }
+    /* Dois avisos ou pausa atrasada: o tempo desce uma linha para nenhum texto ser cortado. */
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr:has(.is-stacked, .is-late) td:nth-child(n + 3) { grid-row: 1 / 4; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr:has(.is-stacked, .is-late) td:nth-child(2) { grid-area: 2 / 1 / 3 / 3; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr:has(.is-stacked, .is-late) td:nth-child(6) { grid-area: 3 / 1 / 4 / 3; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr td.ss-list-empty { grid-area: 1 / 1 / 2 / -1; padding: 24px 0 !important; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr th:nth-child(n) { grid-row: 1; background: none; font-size: 12px; line-height: 34px; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-attendants-table tr th:is(:nth-child(2), :nth-child(6)) { display: none; }
+
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-list-name strong { font-size: 15px; white-space: normal; overflow-wrap: anywhere; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-list-status.is-stacked { display: flex; flex-wrap: wrap; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-list-status:nth-child(n) .ss-list-badge { padding: .34em .6em; font-size: 12px; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-list-status.is-stacked .ss-list-badge { flex: none; }
+    .g4f-board.g4f-ss-mode .ss-list-panel td.ss-list-value { font-size: 21px; }
+    .g4f-board.g4f-ss-mode .ss-list-panel td.ss-list-value.zero { color: var(--ss-ink-soft); }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-list-time { flex-flow: row wrap; justify-content: flex-start; gap: 2px 5px; }
+    .g4f-board.g4f-ss-mode .ss-list-panel .ss-list-time small { font-size: 12px; }
+
+    .g4f-board.g4f-ss-mode .ss-cards {
+        grid-template: none / minmax(0, 1fr) !important;
+        grid-auto-rows: auto !important;
+    }
+    .g4f-board.g4f-ss-mode .ss-cards > .ss-agent { grid-column: auto !important; }
 }
 @media (prefers-reduced-motion: reduce) {
     body.controls-overlay .g4f-board.g4f-ss-mode .ss-toolbar { animation: none; }

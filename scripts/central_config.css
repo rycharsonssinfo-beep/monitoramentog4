@@ -226,9 +226,9 @@
 .cfg-notice { margin: 0; font-size: 16px; font-weight: 500; }
 
 /* Lista de painéis */
-.cfg-panel-summary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 38px; }
+.cfg-panel-summary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(140px, auto); align-items: center; gap: 12px; min-height: 38px; }
 .cfg-panel-summary b { overflow-wrap: anywhere; font-size: 17px; font-weight: 700; }
-.cfg-panel-state { padding: 3px 10px; border-radius: 8px; background: #eaf0f6; color: var(--cfg-soft); font-size: 14px; font-weight: 700; }
+.cfg-panel-state { justify-self: end; padding: 3px 10px; white-space: nowrap; border-radius: 8px; background: #eaf0f6; color: var(--cfg-soft); font-size: 14px; font-weight: 700; }
 .cfg-panel-state.ok { background: #e2f5ea; color: #0b5c39; }
 .cfg-panel-state.warn { background: #fff3d6; color: #6b4600; }
 .st-key-cfg_workspace [class*="st-key-cfg_panel_"] { border-color: var(--cfg-line); border-radius: 12px; background: #fff; }
