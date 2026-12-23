@@ -146,7 +146,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.59.2"
+APP_VERSION = "3.59.3"
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_6n-lINyCmtVonoUKgncCHQ_y0Dpz4FL"
@@ -8290,6 +8290,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.59.3 – Código em repositório privado (23/12/2026):** o código do painel deixou de ficar público no GitHub. Nada muda no uso.
+
                 **3.59.2 – Gráfico do dia mais claro (23/12/2026):** o gráfico do painel G4Flex mostra, em cada hora, quantas conversas foram atendidas e quantas não, ao lado de cada cor. O título passa a ser o total de conversas abertas hoje.
 
                 **3.59.1 – Abertura depois de publicar (23/12/2026):** o painel abre com a versão nova mesmo quando o servidor não reinicia na publicação.

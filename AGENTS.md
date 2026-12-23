@@ -52,4 +52,6 @@ O GitHub Actions (`.github/workflows/testes.yml`) roda estas verificações e os
 - Validar que `main.py` e os módulos em `scripts/` permaneçam sincronizados.
 - Descrever o que foi testado e o que ainda exige verificação visual no navegador/produção.
 
+O repositório é privado desde 23/12/2026. O Streamlit Cloud o lê pela autorização da conta (**Settings > Linked accounts > Source control**). Se um merge não aparecer no painel em alguns minutos, conferir primeiro essa autorização e só depois usar **Reboot app**: sem ela, o reinício não consegue baixar o código e o painel pode sair do ar. Em repositório privado, o GitHub não bloqueia chaves enviadas por engano: conferir o diff antes de cada push.
+
 **Documento de transição:** `docs/CODEX_CONTINUIDADE.md`.
