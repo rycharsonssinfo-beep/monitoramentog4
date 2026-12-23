@@ -25,6 +25,7 @@ Estas instruções orientam agentes de programação (incluindo Codex) que atuam
 - **Portais desligados até segunda ordem** (Portais do Contribuinte, Fluxus, Veículos e o mapa dentro desse painel). Não ligar, não testar e não tratar como falha. Os testes `test_portal*` e `test_mapa*` ficam fora do GitHub Actions; o que se confere é que nenhuma consulta sai com a chave desligada.
 - Opção nova que vale para todos os perfis entra em `SHARED_SETTINGS` (`config_settings.py`), senão se perde quando o servidor reinicia.
 - Imagem nova vai em `scripts/assets`, em WebP, por `_imagem_data_uri`. Não colar base64 no `main.py`.
+- Módulo do projeto importado pelo `main.py` entra na lista de `_atualizar_modulos_v3591`. Publicar troca os arquivos sem reiniciar o servidor, e o módulo antigo pode seguir na memória (derrubou a abertura da 3.59.0).
 
 ## Supabase: segurança e rastreabilidade
 
