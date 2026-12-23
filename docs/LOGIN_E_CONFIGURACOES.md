@@ -56,7 +56,7 @@ As cores dos controles vêm de `.streamlit/config.toml`; o Streamlit não lê `c
 
 `scripts/login.css` e `scripts/central_config.css` são lidos a cada abertura. As regras dos controles foram conferidas na 1.54.0 e na 1.69.0. O campo de envio de arquivo só existe em inglês no Streamlit: o botão é traduzido no CSS, e o limite e os formatos vão no nome do campo.
 
-A versão em uso no servidor aparece em **Diagnóstico**, nos detalhes para o suporte.
+A versão do Streamlit é fixa em `requirements.txt`. A 1.69.0 já avisa que `components.html` será retirado, e a tela da TV inteira depende dele: trocar por `st.iframe` antes de subir a versão. A versão em uso aparece em **Diagnóstico**, nos detalhes para o suporte.
 
 ## Teste
 
