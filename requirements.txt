@@ -1,1 +1,4 @@
-streamlit>=1.54,<2.0
+# Versão fixa: com faixa aberta, a nuvem instala a mais nova sempre que remonta o ambiente.
+# Antes de subir a versão, trocar components.html por st.iframe no main.py (a tela da TV depende dele).
+streamlit==1.69.0; python_version >= "3.11"
+streamlit>=1.54,<1.69; python_version < "3.11"
