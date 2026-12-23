@@ -108,6 +108,13 @@ class MainAppTest(AppTestCase):
         self.assertEqual([marcador for marcador in marcadores if marcador in pagina], [], "marcador sem substituir")
         self.assertLess(len(pagina), 2_000_000)
 
+    def test_opens_when_the_server_keeps_an_old_module_in_memory(self):
+        import config_settings
+        del config_settings.SHARED_SETTINGS  # como na nuvem: main.py novo, módulo da versão anterior já carregado
+        config_settings._data_arquivo = 0
+        self.entrar(Supabase())
+        self.assertIn("sim_alerts", config_settings.SHARED_SETTINGS)
+
     def test_shared_settings_survive_a_wiped_server(self):
         servidor = Supabase()
         antes = {

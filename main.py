@@ -2,6 +2,7 @@ import base64
 import copy
 import hashlib
 import html
+import importlib
 import ipaddress
 import json
 import os
@@ -28,6 +29,30 @@ from urllib.error import HTTPError, URLError
 
 import streamlit as st
 import streamlit.components.v1 as components
+
+
+# O Streamlit Cloud troca os arquivos sem reiniciar o servidor. Se nenhuma tela estiver aberta na hora, os módulos
+# seguem com a versão antiga na memória, e o main.py novo não abre (ImportError na publicação da 3.59.0).
+@st.cache_resource(show_spinner=False)
+def _modulos_lock_v3591():
+    return threading.Lock()
+
+
+def _atualizar_modulos_v3591(*nomes):
+    with _modulos_lock_v3591():
+        for nome in nomes:
+            # A data é lida antes da carga: se o arquivo mudar no meio, a próxima abertura carrega de novo.
+            data = Path(__file__).resolve().parent.joinpath(*nome.split(".")).with_suffix(".py").stat().st_mtime_ns
+            modulo = sys.modules.get(nome)
+            if modulo is None:
+                modulo = importlib.import_module(nome)
+            elif getattr(modulo, "_data_arquivo", None) != data:
+                modulo = importlib.reload(modulo)
+            modulo._data_arquivo = data
+
+
+# config_settings vem antes: config_workspace depende dele.
+_atualizar_modulos_v3591("config_settings", "config_workspace", "scripts.g4flex_escala_config")
 
 from config_workspace import config_switch, render_workspace
 from scripts.g4flex_escala_config import normalizar_escala, render_escala
@@ -121,7 +146,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.59.0"
+APP_VERSION = "3.59.1"
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_6n-lINyCmtVonoUKgncCHQ_y0Dpz4FL"
@@ -8265,6 +8290,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.59.1 – Abertura depois de publicar (23/12/2026):** o painel abre com a versão nova mesmo quando o servidor não reinicia na publicação.
+
                 **3.59.0 – Portais desligados, TV mais leve e G4Flex no celular (23/12/2026):** uma chave desliga por completo o monitoramento dos portais: consulta, alerta e painel. Faixas, agenda, S&S Conecta e alerta de entrega do SIM passam a ficar guardados no servidor, junto com os perfis. A TV abre com 1,3 MB em vez de 15 MB. No celular, os filtros do G4Flex ficam em um botão e cada atendente aparece por inteiro.
 
                 **3.58.0 – Login e Central de Configurações (22/12/2026):** opções desligadas visíveis, avisos com a cor do que dizem, menu Conta com Sair, topo que acompanha a rolagem e Visão geral com o tempo da volta da TV e o que está ligado. No login, o erro de senha aparece em vermelho, o formulário cabe na tela do celular, e a troca de senha e os avisos de acesso usam o mesmo cartão.
