@@ -25,6 +25,23 @@ O menu **Conta** tem o usuário conectado, o Mapa de Sistemas, Sair e a versão 
 - **Ordem de exibição**: a largura de cada painel acompanha o tempo dele na tela. Painéis desligados não entram na conta da volta.
 - **Como está configurado**: lê só a configuração já carregada. A chave geral das faixas vale mais que a da Agenda, e o som do alerta SIM só aparece como ligado quando toca de fato.
 
+## Monitoramento dos Portais
+
+Uma chave em **Integrações e alertas** vale para todos os perfis e começa desligada. Desligada:
+
+- a TV não recebe o código de alerta nem o acesso aos dados dos portais, então nenhuma consulta sai, com qualquer painel na tela;
+- o painel de portais sai da volta da TV e aparece como **Portais desligados** na lista de painéis. Ele continua no perfil e volta ao ligar a chave.
+
+As telas já abertas seguem a mudança depois de um F5. O **Mapa de Sistemas** do menu Conta continua disponível: ele só reúne endereços e não consulta as leituras dos portais.
+
+## Onde a configuração fica guardada
+
+`monitor_profiles.settings`, no Supabase, guarda os perfis e as opções que valem para todos: `ticker` (faixas, agenda e S&S Conecta), `sim_alerts` e `portais` (`SHARED_SETTINGS`, em `config_settings.py`). O arquivo no disco do Streamlit é só uma cópia, porque o servidor pode apagá-lo ao reiniciar.
+
+- O que está no banco vale mais que o disco. O cache do S&S Conecta fica fora do banco: cada servidor refaz o seu.
+- Banco gravado antes da 3.59.0 não tem as opções gerais. A primeira sessão administrativa leva para lá as do disco.
+- Contas que não são de gestão leem por `monitor_profiles_for_account()`. Sem a migração `202612230001_monitor_shared_settings.sql`, a função devolve só os perfis, e as opções gerais dessas contas vêm do disco.
+
 ## Regras visuais
 
 - Uma ação principal por tela, em azul-petróleo. Vermelho é para erro e para excluir.
@@ -37,10 +54,14 @@ O menu **Conta** tem o usuário conectado, o Mapa de Sistemas, Sair e a versão 
 
 As cores dos controles vêm de `.streamlit/config.toml`; o Streamlit não lê `config.toml` na raiz. Se as cores não mudarem depois de publicar, use **Reboot app** no Streamlit Cloud.
 
-`scripts/login.css` e `scripts/central_config.css` são lidos a cada abertura. As regras dos controles cobrem as duas montagens da faixa aceita em `requirements.txt`, conferidas na 1.54.0 e na 1.69.0. O campo de envio de arquivo só existe em inglês no Streamlit: o botão é traduzido no CSS, e o limite e os formatos vão no nome do campo.
+`scripts/login.css` e `scripts/central_config.css` são lidos a cada abertura. As regras dos controles foram conferidas na 1.54.0 e na 1.69.0. O campo de envio de arquivo só existe em inglês no Streamlit: o botão é traduzido no CSS, e o limite e os formatos vão no nome do campo.
+
+A versão em uso no servidor aparece em **Diagnóstico**, nos detalhes para o suporte.
 
 ## Teste
 
 ```bash
-python scripts/test_config_workspace.py
+python -m unittest discover -s scripts -p "test_*.py"
 ```
+
+`test_main_app.py` abre o painel do login à tela da TV com um Supabase de mentira, sem rede.

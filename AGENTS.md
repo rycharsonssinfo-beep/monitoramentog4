@@ -22,6 +22,9 @@ Estas instruções orientam agentes de programação (incluindo Codex) que atuam
 - O relatório diário usa dados já recebidos no snapshot. **Não** inventar números, equivalência entre filas e motivos ou dados ainda não coletados.
 - O ranking pode vir de `resumo.ranking_filas` ou, por compatibilidade, `resumo.ranking_motivos`. A equivalência com filas operacionais ainda requer confirmação.
 - Manter a logomarca oficial do projeto em relatórios e a opção **Imprimir/Salvar como PDF**.
+- **Portais desligados até segunda ordem** (Portais do Contribuinte, Fluxus, Veículos e o mapa dentro desse painel). Não ligar, não testar e não tratar como falha. Os testes `test_portal*` e `test_mapa*` ficam fora do GitHub Actions; o que se confere é que nenhuma consulta sai com a chave desligada.
+- Opção nova que vale para todos os perfis entra em `SHARED_SETTINGS` (`config_settings.py`), senão se perde quando o servidor reinicia.
+- Imagem nova vai em `scripts/assets`, em WebP, por `_imagem_data_uri`. Não colar base64 no `main.py`.
 
 ## Supabase: segurança e rastreabilidade
 
@@ -33,6 +36,8 @@ Estas instruções orientam agentes de programação (incluindo Codex) que atuam
 - Não usar `Supabase` ou rede externa como substituto para testes locais de lógica e UI quando fixtures são suficientes.
 
 ## Verificação antes de PR
+
+O GitHub Actions (`.github/workflows/testes.yml`) roda estas verificações e os demais testes em todo PR. **Não fazer merge com a verificação vermelha**: o merge na `main` já publica.
 
 - `node --check scripts/g4flex_indicadores.js`
 - `node --check scripts/g4flex_relatorio_dia.js`

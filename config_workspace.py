@@ -24,6 +24,7 @@ GROUPS = {
     "Integrações e alertas": (
         ("integration", "S&S Conecta", "portal integração sincronização manual"),
         ("sim_alert", "Alerta de Nova Entrega SIM", "entrega tce api áudio som"),
+        ("portais", "Monitoramento dos Portais", "portal contribuinte fluxus veículos queda alerta ligar desligar"),
     ),
     "Administração": (
         ("access", "Usuários e permissões", "conta criar senha aprovar acesso"),
@@ -38,7 +39,7 @@ SECTION_ICONS = {
     "overview": "dashboard",
     "panels": "layers", "profiles": "group", "stability": "monitor_heart", "visual": "desktop_windows",
     "ticker": "view_timeline", "comunicados": "campaign",
-    "integration": "hub", "sim_alert": "notifications", "access": "manage_accounts",
+    "integration": "hub", "sim_alert": "notifications", "portais": "public", "access": "manage_accounts",
     "backup": "backup", "diagnostics": "monitoring", "releases": "download", "news": "info",
 }
 
@@ -125,11 +126,14 @@ def _overview_status(config, profile, default_name):
     bands = ["Atualizações"] + (["Agenda"] if ticker.get("agenda_enabled", True) else []) if ticker.get("enabled", True) else []
     sim_on = bool(sim.get("enabled"))
     sound = f"com som a {int(sim.get('audio_volume', 0))}%" if sim.get("audio_enabled") and sim.get("audio_green", True) else "sem som"
+    portals_on = bool((config.get("portais") or {}).get("enabled"))
     tv = bool(profile.get("modo_tv_padrao"))
     total = len(config["profiles"])
     return (
         ("ticker", "Faixas no rodapé", bool(bands), " e ".join(bands) if bands else "Nenhuma faixa aparece na TV"),
         ("sim_alert", "Alerta de nova entrega SIM", sim_on, f"Aparece na TV {sound}" if sim_on else "A TV não avisa novas entregas"),
+        ("portais", "Monitoramento dos Portais", portals_on,
+         "A TV consulta, avisa e mostra o painel" if portals_on else "A TV não consulta, não avisa e não mostra o painel"),
         ("visual", "Modo TV ao abrir", tv, "Pede tela cheia ao iniciar" if tv else "Abre na janela do navegador"),
         ("profiles", "Perfis de monitoramento", None, f"{total} {'perfil' if total == 1 else 'perfis'}, {default_name} é o padrão"),
     )
@@ -215,7 +219,7 @@ def render_workspace(config, profile_id, is_admin, render_section, active_panels
                 scope = ""
                 if section in {"panels", "stability", "visual"}:
                     scope = f"Vale só para o perfil {profile['nome']}"
-                elif section in {"ticker", "integration", "sim_alert", "comunicados", "access"}:
+                elif section in {"ticker", "integration", "sim_alert", "portais", "comunicados", "access"}:
                     scope = "Vale para todos os perfis"
                 _heading(sections[section], scope)
                 with st.container(key="cfg_section_body"):

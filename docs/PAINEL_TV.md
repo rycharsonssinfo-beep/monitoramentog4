@@ -1,6 +1,6 @@
 # Painel da TV · G4Flex (Layout S&S)
 
-Visual da v3.57.0, pensado para leitura a distância em 1920×1080. O Layout G4Flex não mudou.
+Visual da v3.57.0, pensado para leitura a distância em 1920×1080, com versão de celular na v3.59.0. O Layout G4Flex não mudou.
 
 O painel usa somente a leitura que o robô já publica em `g4flex_monitor_atual`. Nenhuma regra abaixo faz consulta adicional.
 
@@ -39,6 +39,22 @@ Usa `resumo.matriz_horaria`, só do dia atual. Aparece na sobra abaixo do grupo 
 Unidade, Lista/Cards, Situação, Pesquisar, Indicadores e a troca de layout descem com a barra de controles quando o mouse chega à borda do topo (ou de baixo, se o perfil usa a barra embaixo). Ficam abertos durante o uso e recolhem depois de sair, ou após 15 s sem uso. Com **Recolher a barra de controles** desligado no perfil, ficam sempre visíveis.
 
 Filtro ligado aparece na faixa do topo: `Mostrando só: Várzea Alegre`.
+
+## Celular
+
+Vale até 720 px de largura, ou até 1000 px com a tela deitada (altura até 500 px). A regra aparece no CSS e em `ssPageScrolls`, no `main.py`; o teste confere se as duas são iguais.
+
+- A página inteira rola. Na TV e no computador só a lista rola.
+- Os filtros ficam no botão **Filtros e opções**, que mostra o filtro ligado: `Várzea Alegre`.
+- Cada atendente ocupa duas linhas: nome e contagens em cima, situação e tempo embaixo. Uma terceira linha entra só quando há dois avisos ou atraso.
+
+## Peso da tela
+
+A abertura da TV tem 1,3 MB, contra 15,3 MB na 3.58.0. O teste falha acima de 2 MB.
+
+- Imagem que vai dentro da página fica em `scripts/assets`, em WebP e no tamanho em que aparece, e entra por `_imagem_data_uri`. Não colar base64 no `main.py`.
+- Uma imagem entra uma vez só. O mapa dos municípios só vai junto quando o alerta do SIM usa a imagem do município.
+- Imagem carregada por endereço fica em `static`.
 
 ## Arquivos e testes
 

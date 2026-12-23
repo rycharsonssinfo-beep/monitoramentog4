@@ -1,0 +1,43 @@
+name: Testes
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: pip install -r requirements.txt
+
+      - name: Sintaxe
+        run: |
+          python -m py_compile main.py config_settings.py config_workspace.py
+          for arquivo in portal_alerts_v353.js scripts/*.js; do node --check "$arquivo"; done
+
+      - name: main.py em sincronia com os módulos de scripts
+        run: |
+          python scripts/integrar_g4flex_indicadores.py
+          git diff --exit-code
+
+      - name: Configurações e painel inteiro, do login à TV (dados fictícios, sem rede)
+        run: python -m unittest discover -s scripts -p "test_*.py"
+
+      # Portais e Mapa ficam de fora enquanto o monitoramento dos portais estiver desligado.
+      - name: Telas
+        run: |
+          for teste in scripts/test_*.cjs; do
+            case "$teste" in scripts/test_portal*|scripts/test_mapa*) continue ;; esac
+            echo "$teste"
+            node "$teste"
+          done

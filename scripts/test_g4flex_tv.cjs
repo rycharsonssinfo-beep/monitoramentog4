@@ -119,4 +119,9 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'main.py'), 'utf8');
 for (const name of ['g4flex_tv.css', 'g4flex_tv.js']) assert.ok(source.includes(`"${name}"`), name + ' precisa ser carregado');
 assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'g4flex_tv.js'), 'utf8'), /fetch\(|XMLHttpRequest|WebSocket/);
 
-console.log('OK: tempos, volta da pausa, coleta parada, indicadores, gráfico do dia, espaço e nomes do painel da TV.');
+// Celular: filtros recolhidos em um botão, e o CSS e o cálculo dos cards falando da mesma tela.
+const phone = source.match(/ssPageScrolls=window\.matchMedia\('([^']+)'\)/)[1];
+assert.ok(fs.readFileSync(path.join(__dirname, 'g4flex_tv.css'), 'utf8').includes(`@media ${phone} {`), 'g4flex_tv.css e main.py precisam usar a mesma regra de celular');
+assert.match(source, /<button type="button" class="ss-toolbar-toggle" aria-expanded="false">/);
+
+console.log('OK: tempos, volta da pausa, coleta parada, indicadores, gráfico do dia, espaço, nomes e celular do painel G4Flex.');

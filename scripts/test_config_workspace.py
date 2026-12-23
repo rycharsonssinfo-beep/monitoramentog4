@@ -76,6 +76,15 @@ class WorkspaceTest(unittest.TestCase):
                          (True, "Aparece na TV sem som"))
         self.assertEqual(estado({}, {}, perfis=2)["profiles"][1], "2 perfis, Suporte TV é o padrão")
 
+    def test_portals_are_off_until_someone_turns_them_on(self):
+        def portais(valor):
+            config = {"profiles": {}, "ticker": {}, "sim_alerts": {}, **valor}
+            return next(item[2:] for item in _overview_status(config, {}, "") if item[0] == "portais")
+
+        self.assertEqual(portais({}), (False, "A TV não consulta, não avisa e não mostra o painel"))
+        self.assertEqual(portais({"portais": {"enabled": True}}), (True, "A TV consulta, avisa e mostra o painel"))
+        self.assertIn("Vale para todos os perfis", textos(abrir("portais")))
+
     def test_overview_shows_the_cycle_and_the_panels_left_out(self):
         texto = textos(abrir())
         self.assertIn("A volta completa leva <strong>1 min 35 s</strong>", texto)

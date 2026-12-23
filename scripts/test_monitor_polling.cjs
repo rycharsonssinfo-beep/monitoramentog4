@@ -81,39 +81,6 @@ async function testSim() {
     assert.deepEqual(alerts, ['b', 'c', 'd']);
 }
 
-async function testPortal() {
-    let now = 10;
-    let requests = 0;
-    let resolve;
-    let reject;
-    const read = vm.runInNewContext(
-        section('const portalCurrentRequests=', 'async function portalPoll(){') + '\nportalReadCurrent',
-        {
-            Date: {now: () => now},
-            portalServices: {portais: {current: 'fixture'}},
-            portalFetchTable() {
-                requests++;
-                return new Promise((success, failure) => {resolve = success; reject = failure;});
-            }
-        }
-    );
-    const view = read('portais');
-    assert.equal(read('portais'), view);
-    resolve([]);
-    await view;
-    now += 9000;
-    await read('portais');
-    assert.equal(requests, 1, 'painel e alerta devem compartilhar a leitura recente');
-    now += 4000;
-    const failed = read('portais');
-    reject(new Error('falha simulada'));
-    await assert.rejects(failed, /falha simulada/);
-    const recovered = read('portais');
-    resolve([]);
-    await recovered;
-    assert.equal(requests, 3, 'uma falha não deve entrar no cache');
-}
-
 async function testComunicados() {
     let now = 100;
     let calls = 0;
@@ -152,8 +119,7 @@ async function main() {
     assert.ok(!opening.includes('buscar_ultimo_evento_robo_supabase()'));
     assert.ok(opening.indexOf("afterIndexChange('Inicial')") < opening.indexOf('            startSimDeliveryPolling();'));
     await testSim();
-    await testPortal();
     await testComunicados();
-    console.log('OK: abertura, intervalo e sequência SIM, leitura compartilhada de Portais e espera de Comunicados.');
+    console.log('OK: abertura, intervalo e sequência SIM e espera de Comunicados.');
 }
 main().catch(error => {console.error(error); process.exitCode = 1;});
