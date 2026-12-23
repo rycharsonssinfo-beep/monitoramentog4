@@ -32,7 +32,7 @@ O robô confirma a leitura a cada 12 s, por isso 2 min sem nada é parada. Indic
 
 ## Conversas abertas hoje
 
-Usa `resumo.matriz_horaria`, só do dia atual. A coluna é atendidas + não atendidas, que no G4Flex dá o mesmo que abertas na hora.
+Usa `resumo.matriz_horaria`, só do dia atual. A coluna é atendidas + não atendidas, que no G4Flex dá o mesmo que abertas na hora. O total fica acima da coluna e, ao lado, quantas são de cada cor. Com uma cor só, fica apenas o total.
 
 As encerradas ficam fora do gráfico de propósito: contam na hora em que a conversa termina, incluem as não atendidas que saíram da fila e as que vieram de antes das 8h. Ao lado das atendidas, parecem um erro de soma. A conta que fecha é abertas + vindas de antes = encerradas + em atendimento + aguardando.
 
