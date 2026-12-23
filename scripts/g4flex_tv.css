@@ -342,7 +342,7 @@
 .g4f-board.g4f-ss-mode .ss-footer { color: var(--ss-ink-soft); font-size: max(11px, .73vw); }
 .g4f-board.g4f-ss-mode .ss-footer[hidden] { display: none; }
 
-/* Conversas de hoje, por hora. */
+/* Conversas abertas hoje, por hora. */
 .g4f-board.g4f-ss-mode .ss-hourly {
     display: flex;
     flex: 1 1 0;
@@ -389,14 +389,32 @@
     font-size: max(13px, 1.09vw);
 }
 .g4f-board.g4f-ss-mode .ss-hourly__bars b { margin-bottom: 4px; font-weight: 600; line-height: 1.2; }
-.g4f-board.g4f-ss-mode .ss-hourly__bar {
+.g4f-board.g4f-ss-mode .ss-hourly__stack {
+    position: relative;
+    display: flex;
     flex: none;
+    flex-direction: column;
+    gap: 2px;
     width: max(14px, 1.25vw);
     height: calc((100% - 1.8em) * var(--ss-share));
-    background: var(--ss-hourly-color);
 }
-.g4f-board.g4f-ss-mode .ss-hourly__bars b + .ss-hourly__bar { border-radius: 4px 4px 0 0; }
-.g4f-board.g4f-ss-mode .ss-hourly__bar + .ss-hourly__bar { margin-top: 2px; }
+.g4f-board.g4f-ss-mode .ss-hourly__bar { flex: var(--ss-part) 0 0; background: var(--ss-hourly-color); }
+.g4f-board.g4f-ss-mode .ss-hourly__bar:first-child { border-radius: 4px 4px 0 0; }
+/* Quantas são de cada cor, ao lado do trecho. Em trecho baixo os números se empilham, sem encostar. */
+.g4f-board.g4f-ss-mode .ss-hourly__parts {
+    position: absolute;
+    bottom: 0;
+    left: calc(100% + .4em);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 100%;
+    color: var(--ss-ink-soft);
+    font-size: .88em;
+    font-weight: 500;
+    line-height: 1.1;
+}
+.g4f-board.g4f-ss-mode .ss-hourly__parts span { display: flex; flex: var(--ss-part) 0 0; align-items: center; min-height: 1.1em; }
 .g4f-board.g4f-ss-mode .ss-hourly__column small { flex: none; margin-top: 6px; color: var(--ss-ink-soft); font-size: max(11px, .94vw); font-weight: 500; line-height: 1.2; }
 
 /* Cartões: mesmo aviso de atraso da lista. */

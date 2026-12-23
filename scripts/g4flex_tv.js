@@ -126,15 +126,24 @@ const G4FlexTv = (() => {
 
     function hourlyMarkup({ columns, answered, missed, peak }) {
         const bar = (kind, value) => value
-            ? `<i class="ss-hourly__bar ss-hourly__bar--${kind}" style="--ss-share:${(value / peak).toFixed(4)}"></i>` : '';
-        const summary = columns.filter(column => column.total)
-            .map(column => `${column.hour}h: ${column.answered} atendidas e ${column.missed} não atendidas`).join('; ');
-        return `<header class="ss-hourly__head"><h3>Conversas de hoje, por hora</h3>
-            <span class="ss-hourly__key ss-hourly__key--answered">${answered} atendidas</span>
-            <span class="ss-hourly__key ss-hourly__key--missed">${missed} não atendidas</span></header>
+            ? `<i class="ss-hourly__bar ss-hourly__bar--${kind}" style="--ss-part:${value}"></i>` : '';
+        const part = value => `<span style="--ss-part:${value}">${value}</span>`;
+        // Com uma cor só, o total acima da coluna já diz quantas são.
+        const parts = column => column.answered && column.missed
+            ? `<div class="ss-hourly__parts">${part(column.missed)}${part(column.answered)}</div>` : '';
+        const stack = column => column.total ? `<b>${column.total}</b>
+                <div class="ss-hourly__stack" style="--ss-share:${(column.total / peak).toFixed(4)}">${
+                    bar('missed', column.missed)}${bar('answered', column.answered)}${parts(column)}</div>` : '';
+        const opened = answered + missed;
+        const plural = value => value === 1 ? '' : 's';
+        const describe = column => `${column.hour}h: ${column.answered} atendida${plural(column.answered)} e ${column.missed} não atendida${plural(column.missed)}`;
+        const summary = columns.filter(column => column.total).map(describe).join('; ');
+        return `<header class="ss-hourly__head"><h3>${opened} conversa${plural(opened)} aberta${plural(opened)} hoje</h3>
+            <span class="ss-hourly__key ss-hourly__key--answered">${answered} atendida${plural(answered)}</span>
+            <span class="ss-hourly__key ss-hourly__key--missed">${missed} não atendida${plural(missed)}</span></header>
             <div class="ss-hourly__plot" role="img" aria-label="${summary}">${columns.map(column =>
-                `<div class="ss-hourly__column" title="${column.hour}h: ${column.answered} atendidas e ${column.missed} não atendidas">
-                <div class="ss-hourly__bars">${column.total ? `<b>${column.total}</b>` : ''}${bar('missed', column.missed)}${bar('answered', column.answered)}</div>
+                `<div class="ss-hourly__column" title="${describe(column)}">
+                <div class="ss-hourly__bars">${stack(column)}</div>
                 <small>${column.hour}h</small></div>`).join('')}</div>`;
     }
 

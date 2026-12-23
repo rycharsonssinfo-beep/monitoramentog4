@@ -69,10 +69,16 @@ assert.equal(day(undefined), null);
 assert.equal(day([{ horario: '08:00 - 09:00', atendidas: 0, nao_atendidas: 0 }]), null);
 assert.equal(tv.hourly(null, now), null);
 const markup = tv.hourlyMarkup(chart);
-assert.match(markup, /26 atendidas[\s\S]*11 não atendidas/);
+assert.match(markup, /<h3>37 conversas abertas hoje<\/h3>[\s\S]*26 atendidas[\s\S]*11 não atendidas/);
+assert.match(tv.hourlyMarkup(day([{ horario: '08:00 - 09:00', atendidas: 1, nao_atendidas: 0 }])),
+    /1 conversa aberta hoje[\s\S]*1 atendida<[\s\S]*0 não atendidas</);
 assert.match(markup, /title="10h: 13 atendidas e 8 não atendidas"/);
-assert.match(markup, /--ss-share:0\.6190/);
+assert.match(markup, /title="19h: 1 atendida e 0 não atendidas"/);
+assert.match(markup, /<b>15<\/b>\s*<div class="ss-hourly__stack" style="--ss-share:0\.7143">/, 'altura da coluna: total da hora sobre o maior total');
 assert.equal((markup.match(/ss-hourly__bar--missed/g) || []).length, 2, 'valor zero não desenha barra');
+// Quantas são de cada cor: cinza em cima e azul embaixo, como na coluna.
+const parts = [...markup.matchAll(/<div class="ss-hourly__parts">(.*?)<\/div>/g)].map(match => match[1].replace(/<[^>]+>/g, ' ').trim().split(/\s+/).map(Number));
+assert.deepEqual(parts, [[3, 12], [8, 13]], 'com uma cor só, vale o total acima da coluna');
 
 // O gráfico só entra na sobra do grupo menor; sem espaço, sai para os atendentes.
 const parent = { querySelector: () => parent.chart ?? null };
