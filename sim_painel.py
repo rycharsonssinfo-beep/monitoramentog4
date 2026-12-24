@@ -15,6 +15,7 @@ from pathlib import Path
 
 FUSO_CEARA = timezone(timedelta(hours=-3))
 MAPA_CEARA = Path(__file__).with_name("scripts") / "assets" / "mapa_ceara.json"
+LISTA_BASE = MAPA_CEARA.with_name("sim_lista_base.json")
 ENTREGAS_RECENTES = 8
 
 # Previdência vem antes: "Fundo de Previdência da Prefeitura de X" também fala em prefeitura.
@@ -114,6 +115,18 @@ def retrato(agrupado, lido=None):
         "entregas": sorted(entregas, key=lambda e: -e[2])[:ENTREGAS_RECENTES],
         "nomes": nomes,
     }
+
+
+def lista_base(ano, mes):
+    """Lista conferida à mão, para quando a Consulta TCE não aceita o servidor do painel; o robô avisa o que veio depois.
+
+    Só vale na competência em que foi feita. O arquivo é opcional e tem o mesmo formato de retrato().
+    """
+    try:
+        base = json.loads(LISTA_BASE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return base if (base.get("ano"), base.get("mes")) == (ano, mes) else None
 
 
 def _enviadas(situacao):

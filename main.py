@@ -52,8 +52,9 @@ def _atualizar_modulos_v3591(*nomes):
 
 
 # config_settings vem antes: config_workspace depende dele.
-_atualizar_modulos_v3591("config_settings", "config_workspace", "scripts.g4flex_escala_config")
+_atualizar_modulos_v3591("config_settings", "config_workspace", "scripts.g4flex_escala_config", "sim_painel")
 
+import sim_painel
 from config_workspace import config_switch, render_workspace
 from scripts.g4flex_escala_config import normalizar_escala, render_escala
 from config_settings import (
@@ -112,6 +113,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.60.0: tela do SIM própria (mapa do Ceará, quem enviou e quem falta), alerta com o município recortado do mapa e botão Novo / Original.
 # 3.58.0: login e Central de Configurações com o visual do painel da TV; chaves desligadas visíveis, avisos com cor, menu Conta e Visão geral com o que está ligado.
 # 3.57.0: painel da TV G4Flex: aviso de dados parados, volta e atraso da pausa, letras maiores, movimento do dia e filtros na barra do topo.
 # 3.56.0: reduz egress e logs do Supabase: Realtime para G4Flex e entregas SIM, Comunicados 60 s, Portais 120 s.
@@ -146,7 +148,8 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.59.3"
+APP_VERSION = "3.60.0"
+SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_6n-lINyCmtVonoUKgncCHQ_y0Dpz4FL"
@@ -3884,17 +3887,18 @@ def _sim_api_competencia(cfg):
     cfg = normalizar_sim_alerts(cfg)
     if cfg.get("competence_mode") == "manual":
         return int(cfg.get("manual_year") or datetime.now().year), int(cfg.get("manual_month") or 1)
-    first_this_month = datetime.now().date().replace(day=1)
+    first_this_month = datetime.now(FUSO_LOCAL).date().replace(day=1)
     previous = first_this_month - timedelta(days=1)
     return previous.year, previous.month
 
 
-def _sim_api_token(base_url, credentials, force_refresh=False):
+def _sim_api_token(base_url, credentials, force_refresh=False, cache=None):
+    cache = st.session_state if cache is None else cache
     email = credentials.get("email", "")
     senha = credentials.get("senha", "")
     cache_id = hashlib.sha256(f"{base_url}|{email}".encode("utf-8")).hexdigest()[:16]
     cache_key = f"_sim_api_token_v335_{cache_id}"
-    cached = st.session_state.get(cache_key)
+    cached = cache.get(cache_key)
     now_ts = time.time()
     if not force_refresh and isinstance(cached, dict) and cached.get("token") and float(cached.get("expires_at", 0)) > now_ts + 120:
         return cached.get("token"), ""
@@ -3930,7 +3934,7 @@ def _sim_api_token(base_url, credentials, force_refresh=False):
                 token = auth_header.split(" ", 1)[1].strip()
             if not token:
                 return "", "Login respondeu sem token"
-            st.session_state[cache_key] = {"token": token, "expires_at": now_ts + (9.5 * 3600)}
+            cache[cache_key] = {"token": token, "expires_at": now_ts + (9.5 * 3600)}
             return token, ""
     except HTTPError as exc:
         code = getattr(exc, "code", None)
@@ -4051,6 +4055,7 @@ def agrupar_sim_submissions_servidor(data):
             entity_states.append({
                 "key": entity_key,
                 "descricao": re.sub(r"\s+", " ", str(ent.get("descricao") or ent.get("name") or "")).strip(),
+                "tipo": str(ent.get("tipo") or ent.get("tipo_entidade") or "").strip(),
                 "delivered": bool(_sim_server_delivered(r)),
                 "data_envio": str(r.get("data_envio") or "").strip(),
                 "status": str(r.get("status") or "").strip(),
@@ -4458,8 +4463,8 @@ def detectar_alertas_sim_servidor(result, cfg, profile_id):
         if isinstance(entry, dict) and isinstance(entry.get("alert"), dict)
     ]
 
-def buscar_sim_submissions_servidor(panel_url, cfg):
-    credentials = _sim_api_credentials()
+def buscar_sim_submissions_servidor(panel_url, cfg, credentials=None, cache=None):
+    credentials = credentials or _sim_api_credentials()
     if not credentials.get("configured"):
         return {"ok": False, "error": "Secrets da API SIM não configurados", "data": None, "setup_required": True}
     try:
@@ -4471,7 +4476,7 @@ def buscar_sim_submissions_servidor(panel_url, cfg):
         query = urlencode({"ano": ano, "mes": mes, "monitorado": "true"})
         api_url = f"{base_url}/api/sim_submissions?{query}"
         for attempt in range(2):
-            token, login_error = _sim_api_token(base_url, credentials, force_refresh=attempt > 0)
+            token, login_error = _sim_api_token(base_url, credentials, force_refresh=attempt > 0, cache=cache)
             if not token:
                 return {"ok": False, "error": login_error or "Não foi possível obter token SIM", "data": None}
             portal_origin = base_url.rstrip("/")
@@ -4505,6 +4510,34 @@ def buscar_sim_submissions_servidor(panel_url, cfg):
         return {"ok": False, "error": "API SIM recusou a autenticação após renovar o token", "data": None}
     except Exception as exc:
         return {"ok": False, "error": str(exc)[:180], "data": None}
+
+
+@st.cache_resource(show_spinner=False)
+def _leitor_sim(versao):
+    """Um leitor por servidor: todas as telas dividem a mesma leitura da Consulta TCE."""
+    return sim_painel.LeitorSim()
+
+
+def _ler_entregas_sim(paineis, cfg, espera=0):
+    """Retrato das entregas para a tela do SIM. Não espera a rede, a não ser que se peça."""
+    painel = next((p for p in paineis if _is_sim_panel_config(p) and url_valida(p.get("link", ""))), None)
+    credenciais = _sim_api_credentials()
+    cfg = dict(cfg)
+    competencia = _sim_api_competencia(cfg)
+    base = sim_painel.lista_base(*competencia) if painel else None
+    if not painel or not credenciais["configured"]:
+        return {"retrato": base, "erro": "", "configurado": bool(base), "base": bool(base)}
+    leitor = _leitor_sim(APP_VERSION)
+
+    def buscar():
+        resposta = buscar_sim_submissions_servidor(painel["link"], cfg, credenciais, leitor.sessao)
+        if not resposta["ok"]:
+            raise RuntimeError(resposta["error"])
+        return sim_painel.retrato(agrupar_sim_submissions_servidor(resposta["data"]))
+
+    retrato, erro = leitor.ler((painel["link"], *competencia), buscar, 0 if base else espera)
+    return {"retrato": retrato or base, "erro": erro, "configurado": True, "base": not retrato and bool(base)}
+
 
 def _iframe_policy_from_headers(headers, final_url=""):
     xfo = str(headers.get("X-Frame-Options", "") or "").strip()
@@ -8290,6 +8323,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.60.0 – Tela nova do SIM (24/12/2026):** mapa do Ceará com quem já enviou e quem falta, últimas entregas e dias até o prazo. No alerta, o município sai do mapa e cresce na tela, com o mascote animado. O botão Novo / Original, na barra do topo, volta à página de antes em cada TV.
+
                 **3.59.3 – Código em repositório privado (23/12/2026):** o código do painel deixou de ficar público no GitHub. Nada muda no uso.
 
                 **3.59.2 – Gráfico do dia mais claro (23/12/2026):** o gráfico do painel G4Flex mostra, em cada hora, quantas conversas foram atendidas e quantas não, ao lado de cada cor. O título passa a ser o total de conversas abertas hoje.
@@ -8739,51 +8774,26 @@ else:
         """,
     )
 
-    # Canal de atualização do SIM pelo backend do Streamlit.
-    # Components V2 executa no DOM principal e consegue encaminhar a leitura
-    # para o iframe de apresentação via postMessage, sem recarregá-lo.
-    sim_status_broadcaster = st.components.v2.component(
-        "sim_status_broadcaster_v333",
+    # Leva a leitura do SIM até a TV já aberta, sem recarregá-la. A TV pede a última leitura quando termina de abrir.
+    sim_canal = st.components.v2.component(
+        "sim_canal_v360",
         html="<span aria-hidden=\"true\"></span>",
         css=":host { display: none !important; }",
         js=r"""
         export default function(component) {
-            const { data } = component;
-            if (!data) return;
-
-            const broadcast = () => {
-                const frames = Array.from(document.querySelectorAll('iframe'));
-                const statusMessage = {
-                    source: 'sim-monitor',
-                    sourceLabel: data.sourceLabel || 'endpoint visual · navegador',
-                    serverError: data.error || '',
-                    serverCounts: data.counts || null,
-                    serverAlerts: data.alerts || [],
-                    latestDelivery: data.latestDelivery || null,
-                    municipalities: data.municipalities || [],
-                    ano: data.ano || null,
-                    mes: data.mes || null
-                };
-                frames.forEach((frame) => {
-                    try { frame.contentWindow && frame.contentWindow.postMessage(statusMessage, '*'); } catch (e) {}
-                    for (const alert of (data.alerts || [])) {
-                        try {
-                            frame.contentWindow && frame.contentWindow.postMessage({
-                                source: 'sim-monitor',
-                                delivery: alert,
-                                sourceLabel: 'detecção servidor Streamlit'
-                            }, '*');
-                        } catch (e) {}
-                    }
-                });
+            if (!component.data) return;
+            const canal = window.__ssCanalSim ??= {};
+            canal.dados = component.data;
+            canal.enviar = () => {
+                for (const quadro of document.querySelectorAll('iframe')) {
+                    try { quadro.contentWindow?.postMessage({ ...canal.dados, source: 'sim-painel' }, '*'); } catch (e) {}
+                }
             };
-
-            // O iframe de apresentação pode ser montado depois do fragmento.
-            // Repetimos a entrega em janelas curtas para não perder a transição.
-            broadcast();
-            const t1 = setTimeout(broadcast, 250);
-            const t2 = setTimeout(broadcast, 1000);
-            return () => { clearTimeout(t1); clearTimeout(t2); };
+            if (!canal.ouvindo) {
+                canal.ouvindo = true;
+                window.addEventListener('message', evento => { if (evento.data?.source === 'sim-painel-pronto') canal.enviar(); });
+            }
+            canal.enviar();
         }
         """,
     )
@@ -8792,12 +8802,9 @@ else:
 
     # O navegador consulta o robô após montar o primeiro painel. A abertura
     # não espera o Supabase e a primeira leitura apenas estabelece referência.
-    # v3.16.3: não executar polling periódico com st.fragment durante a apresentação.
-    # Qualquer rerun periódico do Streamlit pode desmontar o componente principal,
-    # fazendo o navegador sair da tela cheia e reiniciando pausa/temporizadores.
-    # O alerta SIM usa o polling no navegador quando disponível; a leitura backend
-    # permanece somente na carga inicial/ações manuais, sem rerun automático.
-
+    # v3.16.3: a página da TV não pode ser refeita durante a apresentação (sai da tela cheia e zera pausa e rotação).
+    # O único fragmento periódico é o do SIM, no fim deste arquivo: ele fica fora da TV e só entrega dados a ela.
+    entregas_sim = _ler_entregas_sim(paineis_ativos, sim_poll_cfg)
 
     _monitor_perf_iframe_t0_v352 = time.perf_counter()
     iframe_checks = verificar_paineis_iframe(paineis_ativos)
@@ -8840,6 +8847,15 @@ else:
             "escala": normalizar_escala(perfil.get("g4flex_escala")),
         },
         "portais": {"logo": SS_OFFICIAL_LOGO_DATA_URI, "poll_seconds": 15, "stale_seconds": 180} if config["portais"]["enabled"] else {},
+        "simTela": {
+            **(_ler_entregas_sim(paineis_ativos, sim_poll_cfg) if entregas_sim["configurado"] else entregas_sim),
+            "diaDoPrazo": SIM_DIA_DO_PRAZO,
+            "automatica": sim_poll_cfg["competence_mode"] != "manual",
+            "mascote": {
+                "video": f"app/static/sim-mascote.webm?v={APP_VERSION}",
+                "imagem": f"app/static/sim-mascote.webp?v={APP_VERSION}",
+            },
+        },
         "auth_bridge_nonce": st.session_state.get("_monitor_auth_browser_nonce_v342", ""),
         "comunicados": {
             "supabase_url": SUPABASE_URL,
@@ -10039,6 +10055,7 @@ else:
             __COM_VISUAL_CSS__
             __G4FLEX_GRUPOS_CSS__
             __G4FLEX_TV_CSS__
+            __SIM_TELA_CSS__
         </style>
     </head>
     <body class="bar-top">
@@ -10066,6 +10083,10 @@ else:
                     <span id="focus-status" class="hidden-item"></span>
                 </div>
                 <div class="toolbar-right">
+                    <div class="sim-escolha toolbar-desktop-action" id="sim-escolha" role="group" aria-label="Tela do SIM" hidden>
+                        <button type="button" data-modo="novo" onclick="simEscolher('novo')" title="Tela nova do SIM">Novo</button>
+                        <button type="button" data-modo="original" onclick="simEscolher('original')" title="Página original da Consulta TCE">Original</button>
+                    </div>
                     <span id="robot-heartbeat-badge" class="waiting" hidden></span>
                     <span class="ss-toolbar-stamp" id="ss-toolbar-stamp" hidden></span>
                     <button class="btn toolbar-desktop-action" type="button" onclick="alternarTelaCheia()" aria-label="Tela cheia" title="Tela cheia (F)">⛶</button>
@@ -10077,6 +10098,7 @@ else:
                             <div class="toolbar-menu-heading">Controles</div>
                             <p id="runtime-status" class="toolbar-runtime"></p>
                             <button class="menu-item" id="reload-toggle" type="button" onclick="alternarRecarregamentoTemporario(); closeMoreMenu();">Configurar F5</button>
+                            <button class="menu-item toolbar-mobile-action" id="sim-escolha-menu" type="button" onclick="simEscolher(simModo==='novo'?'original':'novo'); closeMoreMenu();" hidden></button>
                             <button class="menu-item toolbar-mobile-action" type="button" onclick="alternarTelaCheia(); closeMoreMenu();">⛶ Tela cheia</button>
                             <button class="menu-item toolbar-mobile-action" type="button" onclick="irParaAjustes(); closeMoreMenu();">⚙ Configurações</button>
                             <button class="menu-item" onclick="recarregarAgora(); closeMoreMenu();" title="Atualizar o painel atual agora (R)">⟳ Atualizar agora</button>
@@ -11045,6 +11067,21 @@ else:
                 if(simAlertActive || !simAlertQueue.length || !simDeliveryAlert)return;
                 const d=simAlertQueue.shift(); simAlertActive=true;
                 const type='complete';
+                const seconds=Math.max(3,Math.min(30,parseInt(simAlertSettings.display_seconds||8,10)));
+                if(simModo==='novo'){
+                    try{
+                        simAlertar(d,seconds,()=>{
+                            simAlertActive=false; updateHeader();
+                            setTimeout(()=>{comMostrarProximo();showNextSimAlert();},260);
+                        });
+                        playSimAlertSound(type);
+                        log(`Alerta de entrega do SIM: ${d.municipio}${d.entidade?' · '+d.entidade:''}`);
+                        return;
+                    }catch(e){
+                        stage.querySelector(':scope > .sim-cena')?.remove();
+                        log(`Alerta novo indisponível, usando o original: ${e.message}`);
+                    }
+                }else simNova.avisar(simEntrega(d));
                 let template=String(simAlertSettings.title_template||'SIM do município {municipio} entregue');
                 let kicker='✓ NOVA ENTREGA REGISTRADA';
                 let source='Monitor SIM · Últimas Entregas';
@@ -11095,7 +11132,6 @@ else:
                     }
                 }
                 playSimAlertSound(type);
-                const seconds=Math.max(3,Math.min(30,parseInt(simAlertSettings.display_seconds||8,10)));
                 simDeliveryAlert.style.setProperty('--sim-alert-duration',`${seconds}s`);
                 const bar=document.getElementById('sim-alert-progress-bar'); if(bar){bar.style.animation='none';void bar.offsetWidth;bar.style.animation='simAlertProgress var(--sim-alert-duration) linear forwards';}
                 simDeliveryAlert.classList.add('sim-alert-show');
@@ -15354,6 +15390,8 @@ function portalStart(host){
   },12000);
 }
 
+            __SIM_TELA_JS__
+
             function createPanelFrame(i,role='preload'){
                 const p=panels[i]; if(!p)return null;
                 if(pool.has(p.id))return pool.get(p.id);
@@ -15383,10 +15421,25 @@ function portalStart(host){
                     return item;
                 }
 
-                if(confirmedBlocked){
+                if(p===simPanel()){
+                    item.loadedAt=Date.now();
+                    const surface=document.createElement('div');surface.className='sim-painel';
+                    container.insertBefore(surface,overlay);
+                    simNova.montar(surface);
+                    simArruma();
+                    return item;
+                }
+
+                openPanelFrame(item);
+                return item;
+            }
+
+            function openPanelFrame(item){
+                const {panel:p,container,overlay}=item;
+                if(item.blocked){
                     showBlockedFallback(item);
                     log(`Iframe bloqueado: ${p.nome} · ${(p.iframe_check&&p.iframe_check.reason)||'política de segurança'}`);
-                    return item;
+                    return;
                 }
 
                 overlay.innerHTML=`<strong>Carregando ${escapeHtml(p.nome)}...</strong><small>Preparando o painel de monitoramento.</small>`;
@@ -15396,7 +15449,6 @@ function portalStart(host){
                 container.insertBefore(iframe,overlay);
                 iframe.src=p.link;
                 item.loadTimeout=setTimeout(()=>{ if(!overlay.classList.contains('hidden')){ showOverlayActions(item,`O carregamento de ${p.nome} está demorando.`); log(`Aviso de carregamento: ${p.nome}`); } },18000);
-                return item;
             }
 
             function reloadItem(item,manual=false){
@@ -15556,6 +15608,7 @@ function portalStart(host){
                 }else{
                     finalizePanelFade(current.id);
                 }
+                simArruma();
                 // Para estratégia on_show, evita F5 duplicado se o pré-carregamento acabou de ocorrer.
                 if(effectiveReload(current) && current.reload_strategy==='on_show'){
                     const freshWindow=Math.max(3000,(settings.preloadSeconds+3)*1000);
@@ -15644,6 +15697,7 @@ function portalStart(host){
 
             // Situação da coleta e filtro ligado na faixa recolhida, só enquanto o painel G4Flex está na tela.
             function renderCompactState(){
+                if(simFaixa())return;
                 const g4=panels[index]?.tipo==='g4flex';
                 compactPanelState.hidden=!g4 || !settings.showStatus;
                 if(!compactPanelState.hidden){
@@ -15689,6 +15743,7 @@ function portalStart(host){
                 renderPanelNavigation();
                 renderReloadButton();
                 renderToolbarCollection();
+                renderSimEscolha();
                 renderFocusButton();
                 runtimeStatus.textContent=p.iframe_check?.blocked?'Iframe bloqueado':'';
                 localStorage.setItem(indexKey,p.id);
@@ -15707,7 +15762,7 @@ function portalStart(host){
                     if(paused)return;
                     const remaining=targetEndMs-Date.now(); countdown.textContent=formatCountdown(remaining); lastHeartbeat=Date.now();
                     updateFocus(remaining,false);
-                    if(remaining<=0){ clearInterval(timer); mudarTela(1); }
+                    if(remaining<=0 && !simNova.emCena){ clearInterval(timer); mudarTela(1); }
                 },250);
                 schedulePreload(); setupIntervalReload();
             }
@@ -15730,7 +15785,7 @@ function portalStart(host){
             }
 
             function alternarRecarregamentoTemporario(){ const p=panels[index]; if(p.tipo==='portais'){portalPoll();return;} if(p.tipo==='g4flex'){g4fPoll();return;} if(isSimPanel(p)){ runtimeReloadOverrides[p.id]=false; saveReloadOverrides(); renderReloadButton(); setupIntervalReload(); runtimeStatus.textContent='SIM: F5 externo bloqueado'; log(`F5 externo mantido OFF: ${p.nome}`); return; } const current=effectiveReload(p); runtimeReloadOverrides[p.id]=!current; saveReloadOverrides(); renderReloadButton(); setupIntervalReload(); log(`F5 persistente ${!current?'ON':'OFF'}: ${p.nome}`); }
-            function recarregarAgora(){ const p=panels[index]; if(p.tipo==='portais'){portalPoll();return;} if(p.tipo==='g4flex'){g4fPoll();return;} const item=pool.get(p.id)||createPanelFrame(index,'active'); reloadItem(item,true); }
+            function recarregarAgora(){ const p=panels[index]; if(p.tipo==='portais'){portalPoll();return;} if(p.tipo==='g4flex'){g4fPoll();return;} if(simNaTela() && simNovaVisivel()){simPedir();return;} const item=pool.get(p.id)||createPanelFrame(index,'active'); reloadItem(item,true); }
             function alternarTelaCheia(){ if(!document.fullscreenElement){document.documentElement.requestFullscreen().catch(()=>{});}else if(document.exitFullscreen){document.exitFullscreen().catch(()=>{});} }
 
             function closeMoreMenu(){ if(moreMenu)moreMenu.classList.remove('open'); moreBtn.setAttribute('aria-expanded','false'); }
@@ -16113,6 +16168,7 @@ function portalStart(host){
             if(restorePaused && !paused){ alternarPausa(); log('Pausa restaurada do navegador'); }
             showControls();
             iniciarComPolling();
+            simIniciar();
             startSimDeliveryPolling();
             if(settings.kioskDefault)setTimeout(()=>alternarModoTV(true),600);
         </script>
@@ -16143,6 +16199,13 @@ function portalStart(host){
         "__G4FLEX_TV_CSS__", (scripts_path / "g4flex_tv.css").read_text(encoding="utf-8")
     ).replace(
         "__G4FLEX_TV_JS__", (scripts_path / "g4flex_tv.js").read_text(encoding="utf-8")
+    ).replace(
+        "__SIM_TELA_CSS__", (scripts_path / "sim_tela.css").read_text(encoding="utf-8")
+    ).replace(
+        "__SIM_TELA_JS__", "\n".join([
+            f"const SIM_MAPA = {sim_painel.MAPA_CEARA.read_text(encoding='utf-8')};",
+            *((scripts_path / nome).read_text(encoding="utf-8") for nome in ("sim_tela.js", "sim_tv.js")),
+        ])
     )
     html_painel = html_painel.replace("__COM_VISUAL_CSS__", COM_VISUAL_CSS)
     html_painel = html_painel.replace("__COM_MEGAFONE_HTML__", COM_MEGAFONE_HTML)
@@ -16153,3 +16216,10 @@ function portalStart(host){
         st.session_state["_monitor_perf_start_python_ms_v352"] = round(
             (time.perf_counter() - _monitor_perf_start_t0) * 1000
         )
+
+    @st.fragment(run_every=15)
+    def _acompanhar_sim():
+        sim_canal(data=_ler_entregas_sim(paineis_ativos, sim_poll_cfg, espera=3), key="sim_canal")
+
+    if entregas_sim["configurado"]:
+        _acompanhar_sim()

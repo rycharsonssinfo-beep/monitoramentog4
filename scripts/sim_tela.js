@@ -131,7 +131,7 @@ const SimTela = (() => {
         function avisar({ id, municipio, orgao, em }) {
             const aviso = { id, codigo: codigo(municipio), municipio, tipo: tipoDe(orgao), em };
             if (!avisos.some(outro => outro.id === id)) avisos.push(aviso);
-            avisos = avisos.sort((a, b) => b.em - a.em).slice(0, 40);
+            avisos = avisos.sort((a, b) => b.em - a.em).slice(0, 400);
             return aviso;
         }
 

@@ -1,0 +1,38 @@
+# Painel do SIM na TV
+
+Tela própria das entregas do SIM (v3.60.0, 24/12/2026), no lugar da página da Consulta TCE. A página original continua disponível pelo botão **Novo / Original**, na barra do topo, e a escolha fica guardada em cada navegador.
+
+## De onde vêm os dados
+
+| Dado | Origem | Frequência |
+|---|---|---|
+| Quem enviou e quem falta | API da Consulta TCE, lida pelo servidor do painel (`sim_painel.LeitorSim`) | uma leitura por minuto, dividida por todas as telas |
+| Alerta e hora das últimas entregas | robô do SIM, pelo Supabase (Realtime, com consulta de reserva) | na hora |
+| Contornos dos municípios | `scripts/assets/mapa_ceara.json` (IPECE 2026, os 184 em um só desenho) | fixo |
+
+- O servidor usa as credenciais de `st.secrets["sim_api"]`; a TV recebe só município, tipo de entidade e se enviou. Nenhuma credencial vai ao navegador.
+- A leitura chega à TV por um fragmento do Streamlit a cada 15 s, que fica fora do iframe da TV e só envia uma mensagem a ela. A tela cheia, a pausa e a rotação não são afetadas.
+- Uma entrega avisada pelo robô conta na hora. Se a Consulta TCE não a confirmar em 10 minutos, vale a leitura.
+- O nome do município vem do código do IBGE, porque a API às vezes traz o nome errado.
+- Prazo: dia 30 do mês seguinte (`SIM_DIA_DO_PRAZO`, Constituição do Ceará, art. 42). Nos três últimos dias, o que falta fica amarelo e vai para o topo.
+
+## Sem acesso à Consulta TCE
+
+Sem nenhuma leitura, a TV mostra a página original e a faixa do topo diz por quê. Em 24/12/2026 o firewall do site recusava o servidor do Streamlit Cloud (HTTP 403 no login): é preciso liberar os IPs de saída dele. O botão **Testar conexão com o SIM**, nas Configurações, mostra a resposta.
+
+`scripts/assets/sim_lista_base.json` é opcional e cobre esse caso: uma lista conferida à mão, no formato de `sim_painel.retrato()`, que vale só na competência dela. O robô marca o que chega depois. A leitura da API, quando volta, toma o lugar da lista.
+
+## Alerta de nova entrega
+
+O município é recortado do mapa, cresce com o nome e o mascote e volta ao lugar com a cor nova. Em **Original**, o alerta é o antigo. Som, duração e fila são os mesmos nos dois, e um comunicado espera o alerta terminar. A rotação também espera. Com "reduzir movimento" ligado no sistema, o alerta aparece parado.
+
+O mascote animado é `static/sim-mascote.webm` (VP9 com transparência); sem ele, vale a imagem `static/sim-mascote.webp`.
+
+## Arquivos
+
+- `sim_painel.py`: resumo da API, leitura compartilhada e lista de reserva.
+- `scripts/sim_tela.js` e `scripts/sim_tela.css`: desenho da tela e do alerta, sem depender do painel.
+- `scripts/sim_tv.js`: encaixe no painel (escolha, faixa do topo, mensagens do servidor).
+- Testes: `scripts/test_sim_painel.py` e `scripts/test_sim_tela.cjs`. As regras de tipo de entidade existem nos dois lados, e o teste compara.
+
+Para voltar à página original em todas as telas, reverta o PR da 3.60.0. Não há mudança de banco nem de robô.

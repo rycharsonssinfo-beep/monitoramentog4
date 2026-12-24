@@ -22,7 +22,7 @@ jobs:
 
       - name: Sintaxe
         run: |
-          python -m py_compile main.py config_settings.py config_workspace.py
+          python -m py_compile main.py config_settings.py config_workspace.py sim_painel.py
           for arquivo in portal_alerts_v353.js scripts/*.js; do node --check "$arquivo"; done
 
       - name: main.py em sincronia com os módulos de scripts

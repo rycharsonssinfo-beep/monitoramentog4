@@ -25,6 +25,15 @@
 .toolbar-rotation { display: flex; align-items: center; gap: 4px; }
 #toolbar .btn { min-width: 32px; height: 32px; border-radius: 8px; }
 #toolbar .toolbar-arrow { padding: 0; font-size: 23px; font-weight: 500; line-height: 1; }
+/* Novo / Original, só com o painel do SIM na tela. */
+#toolbar .sim-escolha { display: flex; flex: none; gap: 2px; margin-inline-end: 6px; padding: 2px; border-radius: 9px; background: #dfeaf5; }
+#toolbar .sim-escolha button {
+  height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: none;
+  color: #17406b; font: inherit; font-weight: 700; cursor: pointer;
+}
+#toolbar .sim-escolha button:hover { background: #c9dbed; }
+#toolbar .sim-escolha button[aria-pressed="true"] { background: #0a6f7b; color: #fff; }
+#toolbar .sim-escolha button:focus-visible { outline: 2px solid #69d8fa; outline-offset: 1px; }
 #toolbar #pause-btn { min-width: 98px; }
 #toolbar #pause-btn.pause { background: #6dddfa; color: #082439; border-color: #9aedff; }
 #toolbar #pause-btn.pause:hover { background: #a9ebfc; }

@@ -1,0 +1,65 @@
+// Regras da tela do SIM: contagem, prazo, entregas do robô e texto. O desenho é conferido no navegador (docs/PAINEL_SIM.md).
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Sim = require('./sim_tela.js');
+const ler = nome => fs.readFileSync(path.join(__dirname, nome), 'utf8');
+const mapa = Sim.abreMapa(JSON.parse(ler('assets/mapa_ceara.json')));
+const seg = iso => Date.parse(iso) / 1000;
+
+assert.equal(mapa.formas.size, 184);
+assert.equal(mapa.codigo('ORÓS'), '2309508');
+assert.equal(mapa.codigo('Deputado Irapuan Pinheiro'), mapa.codigo('Dep. Irapuan Pinheiro'));
+
+// As regras de tipo são as mesmas de sim_painel.py.
+const regras = (texto, padrao) => [...texto.matchAll(padrao)].map(([, tipo, regra]) => [tipo, regra]);
+assert.deepEqual(
+    regras(ler('sim_tela.js'), /\['([PCI])', \/(.+)\/\],/g),
+    regras(ler('../sim_painel.py'), /\("([PCI])", r"(.+)"\),/g));
+assert.equal(Sim.tipoDe('INSTITUTO DE PREVIDÊNCIA DO MUNICÍPIO DE ACARAPE'), 'I');
+assert.equal(Sim.tipoDe('CÂMARA MUNICIPAL DE BARBALHA'), 'C');
+
+const oros = '2309508', ico = mapa.codigo('Icó'), sobral = mapa.codigo('Sobral');
+const lido = seg('2026-12-24T10:36:00-03:00');
+const retrato = { ano: 2026, mes: 11, lido, municipios: { [oros]: 'P1C0', [ico]: 'P0', [sobral]: 'P1C1I1' }, entregas: [[sobral, 'P', seg('2026-12-23T16:23:00-03:00'), 1]], nomes: {} };
+const agora = Date.parse('2026-12-24T10:40:00-03:00');
+const cria = extra => Sim.criaDados({ mapa, retrato, ...extra });
+
+const dados = cria();
+let conta = Sim.resumo(dados.municipios());
+assert.deepEqual([conta.total, conta.feitos, conta.c, conta.m, conta.n], [6, 4, 1, 1, 1]);
+assert.equal(dados.titulo(), 'Entregas do SIM · novembro de 2026');
+assert.deepEqual(dados.pendentes(dados.municipios()).map(p => `${p.nome}: ${p.faltam}`), ['Icó: Prefeitura', 'Orós: Câmara']);
+
+// O robô avisa antes da leitura do servidor: a entrega já conta, uma vez só, e vai para o topo da lista.
+const aviso = { id: 'e1', municipio: 'Orós', orgao: 'CAMARA MUNICIPAL DE OROS', em: Date.parse('2026-12-24T10:39:00-03:00') };
+dados.avisar(aviso); dados.avisar(aviso);
+conta = Sim.resumo(dados.municipios());
+assert.deepEqual([conta.feitos, conta.c, conta.m], [5, 2, 0]);
+assert.deepEqual(dados.ultimas(agora).map(e => e.nome), ['Orós', 'Sobral']);
+// Dez minutos depois, sem a Consulta TCE confirmar, vale a leitura.
+assert.ok(dados.receber({ ...retrato, lido: lido + 1200 }));
+assert.equal(Sim.resumo(dados.municipios()).feitos, 4);
+assert.equal(dados.receber(retrato), false, 'leitura mais velha não volta atrás');
+// Com competência manual, o que o robô vê é de outro mês.
+const manual = cria({ automatica: false }); manual.avisar(aviso);
+assert.equal(Sim.resumo(manual.municipios()).feitos, 4);
+// Lista feita à mão: os avisos do robô valem até a próxima leitura, e cabem todos.
+const pelaBase = cria();
+[...mapa.formas.values()].slice(0, 60).forEach(({ nome }, i) => pelaBase.avisar({ id: `m${i}`, municipio: nome, orgao: 'PREFEITURA', em: agora + i }));
+pelaBase.avisar(aviso);
+assert.equal(Sim.resumo(pelaBase.municipios()).feitos, 5);
+
+const limite = (iso, r = retrato) => { const { dias, final, titulo } = Sim.prazo(r, 30, Date.parse(iso)); return [dias, final, titulo]; };
+assert.deepEqual(limite('2026-12-24T10:40:00-03:00'), [6, false, '6 dias']);
+assert.deepEqual(limite('2026-12-27T23:59:00-03:00'), [3, true, '3 dias']);
+assert.deepEqual(limite('2026-12-30T08:00:00-03:00'), [0, true, 'Hoje']);
+assert.deepEqual(limite('2026-12-31T08:00:00-03:00'), [-1, true, 'Encerrado']);
+assert.equal(Sim.prazo({ ano: 2027, mes: 1 }, 30, agora).detalhe, 'até o prazo, 28/02');
+
+assert.equal(Sim.quando(Date.parse('2026-12-23T16:23:00-03:00'), true, agora), 'ontem, 16:23');
+assert.equal(Sim.quando(Date.parse('2026-12-20T16:23:00-03:00'), false, agora), '20/12');
+assert.equal(Sim.frescor(lido * 1000, agora).nivel, 'live');
+assert.equal(Sim.frescor(lido * 1000, agora + 6 * 60e3).nivel, 'delayed');
+assert.equal(Sim.frescor(lido * 1000, agora + 20 * 60e3).texto, 'Parado desde 10:36');
+console.log('Tela do SIM: ok');
