@@ -39,6 +39,10 @@ def _modulos_lock_v3591():
 
 
 def _atualizar_modulos_v3591(*nomes):
+    # Quem abre no instante da troca espera os outros arquivos chegarem, para não juntar duas versões na mesma tela.
+    idade = time.time() - Path(__file__).stat().st_mtime
+    if 0 <= idade < 2:
+        time.sleep(2 - idade)
     with _modulos_lock_v3591():
         for nome in nomes:
             # A data é lida antes da carga: se o arquivo mudar no meio, a próxima abertura carrega de novo.
@@ -113,6 +117,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.60.2: publicar com telas abertas não recarrega o painel a cada arquivo trocado.
 # 3.60.1: nomes no mapa do SIM e município clicável, com o que cada entidade já enviou.
 # 3.60.0: tela do SIM própria (mapa do Ceará, quem enviou e quem falta), alerta com o município recortado do mapa e botão Novo / Original.
 # 3.58.0: login e Central de Configurações com o visual do painel da TV; chaves desligadas visíveis, avisos com cor, menu Conta e Visão geral com o que está ligado.
@@ -149,7 +154,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.60.1"
+APP_VERSION = "3.60.2"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -8324,6 +8329,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.60.2 – Atualização mais rápida (24/12/2026):** quando uma versão nova chega com telas abertas, o painel volta em poucos segundos. Antes, cada arquivo trocado recarregava todas as telas, e quem tentava entrar podia ficar só carregando.
+
                 **3.60.1 – Nomes e clique no mapa do SIM (24/12/2026):** o mapa mostra o nome dos municípios acompanhados. Ao passar o mouse, aparece o andamento; ao clicar no mapa ou nas listas, abre o que cada entidade já enviou e o que falta. Sem uso, a tela volta sozinha em 30 segundos.
 
                 **3.60.0 – Tela nova do SIM (24/12/2026):** mapa do Ceará com quem já enviou e quem falta, últimas entregas e dias até o prazo. No alerta, o município sai do mapa e cresce na tela, com o mascote animado. O botão Novo / Original, na barra do topo, volta à página de antes em cada TV.
