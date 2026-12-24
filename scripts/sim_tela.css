@@ -40,6 +40,25 @@
     fill: #fff; font-size: 25px; font-weight: 700;
     paint-order: stroke; stroke: var(--noite); stroke-width: 7; stroke-linejoin: round;
 }
+/* Nomes: só dos acompanhados. A borda escura mantém a leitura sobre as listras. */
+.sim-nomes text { fill: #fff; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--apagado); stroke-width: 2.4; stroke-linejoin: round; }
+.sim-nomes .sim-nome-c { fill: var(--noite); stroke: var(--marca); }
+.sim-nomes .sim-nome-m { stroke: var(--noite); stroke-width: 3.4; }
+.sim-final .sim-nomes .sim-nome-n { fill: var(--noite); stroke: var(--prazo); }
+.sim-nomes :is(.sim-nome-x, .sim-dobrado) { display: none; }
+/* O mapa e as linhas das listas respondem ao clique; o que está por cima do mapa, não. */
+.sim-nomes, .sim-aviso, .sim-mar, .sim-prazo, .sim-legenda, .sim-dica { pointer-events: none; }
+.sim-tela [data-codigo] { cursor: pointer; }
+.sim-tela .sim-x { cursor: default; }
+@media (hover: hover) {
+    .sim-estado [data-codigo]:not(.sim-x):hover { filter: brightness(1.22); }
+    .sim-faltam li:hover b, .sim-chegaram li:hover b { text-decoration: underline; text-underline-offset: 4px; }
+}
+.sim-dica {
+    position: absolute; z-index: 2; max-width: 460px; padding: 12px 18px 13px; border-radius: 10px;
+    background: #fff; color: var(--tinta-2); box-shadow: 0 6px 26px rgb(2 10 26 / .45); font-size: 21px; line-height: 1.25;
+}
+.sim-dica b { display: block; font-size: 25px; color: var(--tinta); }
 .sim-mar { position: absolute; right: 40px; top: 30px; text-align: right; }
 .sim-placar { display: block; margin-right: 8px; padding-top: 12px; font-size: 214px; font-weight: 700; line-height: .8; letter-spacing: -.045em; }
 .sim-mar p { margin-top: 30px; font-size: 37px; line-height: 1.16; font-weight: 600; letter-spacing: -.01em; }
@@ -92,6 +111,22 @@
 .sim-faltam li :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sim-faltam li b { font-size: 24px; line-height: 1.12; font-weight: 600; }
 .sim-faltam li span { font-size: 18px; line-height: 1.2; color: var(--tinta-2); }
+.sim-aberto { margin-top: 44px; }
+.sim-aberto h2 { font-size: 58px; line-height: 1.05; letter-spacing: -.03em; }
+.sim-aberto > p { margin-top: 12px; font-size: 28px; }
+.sim-aberto button {
+    flex: none; align-self: flex-start; min-height: 56px; padding: 0 24px; border: 1.5px solid #9db2cc; border-radius: 10px;
+    background: #fff; color: var(--tinta); font-family: inherit; font-size: 21px; font-weight: 600; cursor: pointer;
+}
+.sim-aberto button:hover { background: #eef4fa; }
+.sim-aberto button:focus-visible { outline: 3px solid #0e8a97; outline-offset: 3px; }
+.sim-aberto ul { margin-top: 26px; }
+.sim-aberto li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 240px 160px; column-gap: 18px; align-items: center; min-height: 86px; font-size: 25px; color: var(--tinta-2); }
+.sim-aberto li svg { width: 30px; height: 30px; }
+.sim-aberto li b { font-size: 32px; font-weight: 600; letter-spacing: -.01em; color: var(--tinta); }
+.sim-aberto li time { text-align: right; }
+.sim-aberto .sim-feito span { font-weight: 600; color: #0a6f7b; }
+.sim-final .sim-aberto li .sim-n { fill: var(--prazo); }
 .sim-final .sim-faltam li b { font-size: 28px; }
 .sim-final .sim-faltam li span { font-size: 20px; }
 .sim-bloco > .sim-tudo { font-size: 30px; font-weight: 600; color: #0a6f7b; }
@@ -167,6 +202,17 @@
 .sim-fone .sim-chegaram li span { grid-row: 2; grid-column: 1; }
 .sim-fone .sim-chegaram li time { grid-row: 1 / 3; grid-column: 2; }
 .sim-fone .sim-chegaram li:first-child { margin: 0 -10px; padding: 0 10px; }
+.sim-fone .sim-nomes { display: none; }
+.sim-fone .sim-aberto { margin-top: 26px; }
+.sim-fone .sim-aberto h2 { font-size: 26px; }
+.sim-fone .sim-aberto > p { margin-top: 6px; font-size: 16px; }
+.sim-fone .sim-aberto button { min-height: 44px; padding: 0 14px; font-size: 15px; }
+.sim-fone .sim-aberto ul { margin-top: 12px; }
+.sim-fone .sim-aberto li { grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 10px; min-height: 58px; padding: 6px 0; font-size: 15px; }
+.sim-fone .sim-aberto li svg { width: 20px; height: 20px; }
+.sim-fone .sim-aberto li b { font-size: 17px; }
+.sim-fone .sim-aberto li time { grid-column: 2 / -1; text-align: left; font-size: 14px; }
+.sim-fone .sim-aberto li time:empty { display: none; }
 .sim-fone .sim-faltam { margin-top: 26px; }
 .sim-fone .sim-faltam ul { display: block; }
 .sim-fone .sim-faltam li { padding: 9px 0; }

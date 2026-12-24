@@ -113,6 +113,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.60.1: nomes no mapa do SIM e município clicável, com o que cada entidade já enviou.
 # 3.60.0: tela do SIM própria (mapa do Ceará, quem enviou e quem falta), alerta com o município recortado do mapa e botão Novo / Original.
 # 3.58.0: login e Central de Configurações com o visual do painel da TV; chaves desligadas visíveis, avisos com cor, menu Conta e Visão geral com o que está ligado.
 # 3.57.0: painel da TV G4Flex: aviso de dados parados, volta e atraso da pausa, letras maiores, movimento do dia e filtros na barra do topo.
@@ -148,7 +149,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.60.0"
+APP_VERSION = "3.60.1"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -8323,6 +8324,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.60.1 – Nomes e clique no mapa do SIM (24/12/2026):** o mapa mostra o nome dos municípios acompanhados. Ao passar o mouse, aparece o andamento; ao clicar no mapa ou nas listas, abre o que cada entidade já enviou e o que falta. Sem uso, a tela volta sozinha em 30 segundos.
+
                 **3.60.0 – Tela nova do SIM (24/12/2026):** mapa do Ceará com quem já enviou e quem falta, últimas entregas e dias até o prazo. No alerta, o município sai do mapa e cresce na tela, com o mascote animado. O botão Novo / Original, na barra do topo, volta à página de antes em cada TV.
 
                 **3.59.3 – Código em repositório privado (23/12/2026):** o código do painel deixou de ficar público no GitHub. Nada muda no uso.
@@ -15762,7 +15765,7 @@ function portalStart(host){
                     if(paused)return;
                     const remaining=targetEndMs-Date.now(); countdown.textContent=formatCountdown(remaining); lastHeartbeat=Date.now();
                     updateFocus(remaining,false);
-                    if(remaining<=0 && !simNova.emCena){ clearInterval(timer); mudarTela(1); }
+                    if(remaining<=0 && !simNova.ocupada){ clearInterval(timer); mudarTela(1); }
                 },250);
                 schedulePreload(); setupIntervalReload();
             }

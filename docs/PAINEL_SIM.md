@@ -22,6 +22,11 @@ Sem nenhuma leitura, a TV mostra a página original e a faixa do topo diz por qu
 
 `scripts/assets/sim_lista_base.json` é opcional e cobre esse caso: uma lista conferida à mão, no formato de `sim_painel.retrato()`, que vale só na competência dela. O robô marca o que chega depois. A leitura da API, quando volta, toma o lugar da lista.
 
+## Nomes e clique no mapa
+
+- Os nomes ficam em `rotulos`, dentro de `mapa_ceara.json`: posição e tamanho calculados para caber no contorno de cada município. Só os acompanhados aparecem. Quem é pequeno demais mostra o nome ao passar o mouse.
+- O clique no mapa ou em uma linha das listas abre o município no lugar das listas, com o que cada entidade já enviou. Fecha no botão, em outro clique no mapa, quando chega um alerta ou depois de 30 s sem uso. Enquanto está aberto, a rotação espera.
+
 ## Alerta de nova entrega
 
 O município é recortado do mapa, cresce com o nome e o mascote e volta ao lugar com a cor nova. Em **Original**, o alerta é o antigo. Som, duração e fila são os mesmos nos dois, e um comunicado espera o alerta terminar. A rotação também espera. Com "reduzir movimento" ligado no sistema, o alerta aparece parado.
@@ -35,4 +40,4 @@ O mascote animado é `static/sim-mascote.webm` (VP9 com transparência); sem ele
 - `scripts/sim_tv.js`: encaixe no painel (escolha, faixa do topo, mensagens do servidor).
 - Testes: `scripts/test_sim_painel.py` e `scripts/test_sim_tela.cjs`. As regras de tipo de entidade existem nos dois lados, e o teste compara.
 
-Para voltar à página original em todas as telas, reverta o PR da 3.60.0. Não há mudança de banco nem de robô.
+Para voltar à página original em todas as telas, reverta os PRs da 3.60.1 e da 3.60.0. Não há mudança de banco nem de robô.
