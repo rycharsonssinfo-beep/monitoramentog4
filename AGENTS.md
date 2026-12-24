@@ -27,7 +27,7 @@ Estas instruções orientam agentes de programação (incluindo Codex) que atuam
 - Opção nova que vale para todos os perfis entra em `SHARED_SETTINGS` (`config_settings.py`), senão se perde quando o servidor reinicia.
 - Imagem nova vai em `scripts/assets`, em WebP, por `_imagem_data_uri`. Não colar base64 no `main.py`.
 - Módulo do projeto importado pelo `main.py` entra na lista de `_atualizar_modulos_v3591`. Publicar troca os arquivos sem reiniciar o servidor, e o módulo antigo pode seguir na memória (derrubou a abertura da 3.59.0).
-- Pasta importada pelo `main.py` tem `__init__.py`. Sem ele, o Streamlit vigia a pasta inteira, e cada arquivo trocado na publicação recarrega todas as telas.
+- Pasta importada pelo `main.py` tem `__init__.py` e entra na mesma lista. Sem ele, o Streamlit vigia a pasta inteira, e cada arquivo trocado na publicação recarrega todas as telas.
 - Antes de publicar, testar a troca dos arquivos com uma TV aberta e alguém entrando logo depois, e não só a abertura do zero.
 - Mudança em `.streamlit/config.toml` com telas abertas pode travar o servidor de vez (Streamlit 1.69: a releitura da configuração e a do `main.py` esperam uma pela outra). Publicar sozinha, fora do expediente, com **Reboot app** logo depois.
 - `requirements.txt` fixa o Streamlit. Só mudar a versão depois de testar a tela da TV nela.

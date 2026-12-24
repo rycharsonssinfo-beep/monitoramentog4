@@ -46,7 +46,8 @@ def _atualizar_modulos_v3591(*nomes):
     with _modulos_lock_v3591():
         for nome in nomes:
             # A data é lida antes da carga: se o arquivo mudar no meio, a próxima abertura carrega de novo.
-            data = Path(__file__).resolve().parent.joinpath(*nome.split(".")).with_suffix(".py").stat().st_mtime_ns
+            caminho = Path(__file__).resolve().parent.joinpath(*nome.split("."))
+            data = (caminho / "__init__.py" if caminho.is_dir() else caminho.with_suffix(".py")).stat().st_mtime_ns
             modulo = sys.modules.get(nome)
             if modulo is None:
                 modulo = importlib.import_module(nome)
@@ -56,7 +57,7 @@ def _atualizar_modulos_v3591(*nomes):
 
 
 # config_settings vem antes: config_workspace depende dele.
-_atualizar_modulos_v3591("config_settings", "config_workspace", "scripts.g4flex_escala_config", "sim_painel")
+_atualizar_modulos_v3591("config_settings", "config_workspace", "scripts", "scripts.g4flex_escala_config", "sim_painel")
 
 import sim_painel
 from config_workspace import config_switch, render_workspace
