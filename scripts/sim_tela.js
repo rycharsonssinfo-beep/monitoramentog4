@@ -13,7 +13,7 @@ const SimTela = (() => {
     };
     // Mesmas regras de sim_painel.py; o teste compara as duas.
     const regras = [
-        ['I', /previd|seguridade|aposentad|\bipm\w*\b|\brpps\b|\bfmp\b/],
+        ['I', /\bprev|seguridade|aposentad|\binst\w* (d\w+ )?serv|\bipm\w*\b|\brpps\b|\bfmp\b/],
         ['C', /\bcamara\b|legislativo|vereador/],
         ['P', /prefeitura|^municipio\b|governo municipal|executivo/],
     ];

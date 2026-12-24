@@ -24,7 +24,8 @@ class Dados(unittest.TestCase):
         for descricao, tipo in {
             "PREFEITURA MUNICIPAL DE SOBRAL": "P", "CÂMARA MUNICIPAL DE SOBRAL": "C", "Município de Aiuaba": "P",
             "INSTITUTO DE PREVIDENCIA DO MUNICIPIO DE ACARAPE": "I", "FUNDO DE PREVIDÊNCIA DA PREFEITURA DE X": "I",
-            "IPMC": "I", "CONSORCIO PUBLICO DE SAUDE": "O", "": "O",
+            "IPMC": "I", "FUNDO DE PREV. MUN. DE MILAGRES-PREVIMIL": "I", "INST. DOS SERV. PUBLICOS MUNICIPAIS": "I",
+            "CONSORCIO PUBLICO DE SAUDE": "O", "": "O",
         }.items():
             self.assertEqual(sim.tipo_entidade(descricao), tipo, descricao)
 

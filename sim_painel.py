@@ -21,7 +21,7 @@ ENTREGAS_RECENTES = 8
 # Previdência vem antes: "Fundo de Previdência da Prefeitura de X" também fala em prefeitura.
 # As mesmas regras estão em scripts/sim_tela.js, para as entregas que o robô avisa; o teste compara as duas.
 TIPOS = (
-    ("I", r"previd|seguridade|aposentad|\bipm\w*\b|\brpps\b|\bfmp\b"),
+    ("I", r"\bprev|seguridade|aposentad|\binst\w* (d\w+ )?serv|\bipm\w*\b|\brpps\b|\bfmp\b"),
     ("C", r"\bcamara\b|legislativo|vereador"),
     ("P", r"prefeitura|^municipio\b|governo municipal|executivo"),
 )
