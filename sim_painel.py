@@ -16,7 +16,7 @@ from pathlib import Path
 FUSO_CEARA = timezone(timedelta(hours=-3))
 MAPA_CEARA = Path(__file__).with_name("scripts") / "assets" / "mapa_ceara.json"
 LISTA_BASE = MAPA_CEARA.with_name("sim_lista_base.json")
-ENTREGAS_RECENTES = 8
+MAXIMO_DE_ENTREGAS = 400  # todas as do mês: a TV mostra a hora de cada uma ao abrir o município
 
 # Previdência vem antes: "Fundo de Previdência da Prefeitura de X" também fala em prefeitura.
 # As mesmas regras estão em scripts/sim_tela.js, para as entregas que o robô avisa; o teste compara as duas.
@@ -112,7 +112,7 @@ def retrato(agrupado, lido=None):
             codigo: "".join(f"{tipo}{int(entregue)}" for tipo, entregue in sorted(entidades, key=lambda e: ("PCIO".index(e[0]), e[1])))
             for codigo, entidades in sorted(municipios.items())
         },
-        "entregas": sorted(entregas, key=lambda e: -e[2])[:ENTREGAS_RECENTES],
+        "entregas": sorted(entregas, key=lambda e: -e[2])[:MAXIMO_DE_ENTREGAS],
         "nomes": nomes,
     }
 
@@ -153,7 +153,7 @@ def com_novidades(anterior, atual):
             entregas[codigo, tipo] = [codigo, tipo, segundos, tem_hora]
     # Entrega desfeita na fonte sai da lista.
     entregas = [e for (codigo, tipo), e in entregas.items() if _enviadas(atual["municipios"].get(codigo, "")).get(tipo)]
-    return {**atual, "entregas": sorted(entregas, key=lambda e: -e[2])[:ENTREGAS_RECENTES]}
+    return {**atual, "entregas": sorted(entregas, key=lambda e: -e[2])[:MAXIMO_DE_ENTREGAS]}
 
 
 class LeitorSim:

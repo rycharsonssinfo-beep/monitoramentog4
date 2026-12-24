@@ -19,6 +19,18 @@ assert.deepEqual(
 assert.equal(Sim.tipoDe('INSTITUTO DE PREVIDÊNCIA DO MUNICÍPIO DE ACARAPE'), 'I');
 assert.equal(Sim.tipoDe('CÂMARA MUNICIPAL DE BARBALHA'), 'C');
 
+// Nome no mapa: dentro da área do mapa, com o mesmo texto do município.
+for (const [codigo, [x, y, letra, linhas]] of mapa.rotulos) {
+    assert.equal(linhas.join(' '), mapa.formas.get(codigo).nome);
+    assert.ok(x > 0 && x < 825 && y > 0 && y < 1000 && letra >= 10);
+}
+assert.ok(mapa.rotulos.length > 130);
+assert.equal(Sim.andamento(Sim.entidades('P1')), 'Já enviou');
+assert.equal(Sim.andamento(Sim.entidades('P0C0')), 'Nenhuma das 2 entidades enviou');
+assert.equal(Sim.andamento(Sim.entidades('P1C0I0')), '1 de 3 entidades já enviou');
+assert.equal(Sim.andamento(Sim.entidades('P1C1I0')), '2 de 3 entidades já enviaram');
+assert.equal(Sim.andamento(Sim.entidades('P1C1')), 'As 2 entidades já enviaram');
+
 const oros = '2309508', ico = mapa.codigo('Icó'), sobral = mapa.codigo('Sobral');
 const lido = seg('2026-12-24T10:36:00-03:00');
 const retrato = { ano: 2026, mes: 11, lido, municipios: { [oros]: 'P1C0', [ico]: 'P0', [sobral]: 'P1C1I1' }, entregas: [[sobral, 'P', seg('2026-12-23T16:23:00-03:00'), 1]], nomes: {} };
