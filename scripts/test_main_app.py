@@ -19,6 +19,10 @@ sys.path.insert(0, str(RAIZ))
 
 FONTE = (RAIZ / "main.py").read_text(encoding="utf-8")
 USUARIO = "00000001-1111-4111-8111-111111111111"
+COLEGA = {
+    "id": "00000002-1111-4111-8111-111111111111", "email": "colega@empresa.com.br", "user_metadata": {"name": "Colega Exemplo"},
+    "app_metadata": {"monitor_ss_managed": True, "monitor_ss_active": True, "monitor_ss_profile": "suporte"},
+}
 PAINEIS = [
     {"id": "p1", "nome": "Atendimento", "link": "internal:g4flex", "tempo": 45, "ativo": True, "tipo": "g4flex"},
     {"id": "p2", "nome": "Portais", "link": "internal:portais", "tempo": 45, "ativo": True, "tipo": "portais"},
@@ -33,6 +37,8 @@ class Supabase:
             "default_profile_id": "tv", "profiles": {"tv": {"id": "tv", "nome": "Suporte TV", "paineis": PAINEIS}}, **gerais,
         }}
         self.administra = True
+        self.auditoria_no_ar = True
+        self.senhas = []
         self.pedidos = []
 
     def __call__(self, pedido, *_, **__):
@@ -49,6 +55,13 @@ class Supabase:
             resposta = {"access_token": "token-de-teste", "refresh_token": "renova-de-teste", "expires_in": 3600, "user": conta}
         elif url.path == "/auth/v1/user":
             resposta = conta
+        elif url.path == "/auth/v1/admin/users":
+            resposta = {"users": [COLEGA]}
+        elif url.path == f"/auth/v1/admin/users/{COLEGA['id']}":
+            self.senhas.append(json.loads(pedido.data)["password"])
+            resposta = COLEGA
+        elif url.path == "/rest/v1/monitor_user_audit" and pedido.get_method() == "POST" and not self.auditoria_no_ar:
+            raise URLError("auditoria fora do ar")
         elif url.path == "/rest/v1/sim_comunicados_admins":
             resposta = [{"user_id": USUARIO}] if self.administra else []
         elif url.path == "/rest/v1/monitor_profiles":
@@ -160,6 +173,38 @@ class MainAppTest(AppTestCase):
         chave.set_value(True).run()
         self.sem_erro(app)
         self.assertEqual(servidor.linha["settings"]["portais"], {"enabled": True})
+
+    def redefinir_senha(self, servidor):
+        app = self.entrar(servidor)
+        app.secrets["SUPABASE_SECRET_KEY"] = "sb_secret_ficticia"
+        app.query_params["sec"] = "access"
+        app.run()
+        self.sem_erro(app)
+        app.button(key=f"ss_users_manage_{COLEGA['id']}").click().run()
+        app.checkbox(key=f"ss_users_password_confirm_{COLEGA['id']}").check().run()
+        app.button(key=f"ss_users_pwreset_{COLEGA['id']}").click().run()
+        self.assertFalse(app.exception, app.exception)
+        mostradas = [bloco.value for bloco in app.code]
+        avisos = [aviso.value for aviso in app.error]
+        app.button(key="ss_users_hide_pw_v351").click().run()
+        self.sem_erro(app)
+        return app, mostradas, avisos
+
+    def test_provisional_password_opens_in_front_and_is_forgotten(self):
+        servidor = Supabase()
+        app, mostradas, avisos = self.redefinir_senha(servidor)
+        self.assertEqual(len(servidor.senhas), 1)
+        self.assertEqual((mostradas, avisos), (servidor.senhas, []))
+        self.assertEqual(list(app.code), [], "a senha continua na tela depois de fechar")
+        self.assertNotIn("_monitor_created_credentials_v336", app.session_state)
+        self.assertFalse(app.checkbox(key=f"ss_users_password_confirm_{COLEGA['id']}").value)
+
+    def test_provisional_password_shows_even_when_the_audit_fails(self):
+        servidor = Supabase()
+        servidor.auditoria_no_ar = False
+        _, mostradas, avisos = self.redefinir_senha(servidor)
+        self.assertEqual(mostradas, servidor.senhas)
+        self.assertTrue(any("histórico de auditoria" in aviso for aviso in avisos), avisos)
 
     def test_every_image_the_app_asks_for_exists(self):
         embutidas = set(re.findall(r'_imagem_data_uri\("([^"]+)"\)', FONTE))

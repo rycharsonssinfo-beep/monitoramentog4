@@ -25,6 +25,11 @@ O menu **Conta** tem o usuário conectado, o Mapa de Sistemas, Sair e a versão 
 - **Ordem de exibição**: a largura de cada painel acompanha o tempo dele na tela. Painéis desligados não entram na conta da volta.
 - **Como está configurado**: lê só a configuração já carregada. A chave geral das faixas vale mais que a da Agenda, e o som do alerta SIM só aparece como ligado quando toca de fato.
 
+## Usuários e permissões
+
+- **Senha provisória**: abre em uma janela na frente da tela, tanto ao criar a conta quanto ao redefinir. Só fecha em **Já copiei a senha**, porque ela não aparece de novo, e cada senha gerada cancela a anterior. Se a auditoria falhar, a janela mostra a senha e avisa.
+- **Confirmações**: usam `st.toast`. A página é longa, e um aviso no topo dela fica fora da vista de quem clicou, além de fechar a seção aberta.
+
 ## Monitoramento dos Portais
 
 Uma chave em **Integrações e alertas** vale para todos os perfis e começa desligada. Desligada:

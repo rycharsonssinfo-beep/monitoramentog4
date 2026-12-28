@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.61.2: senha provisória em uma janela na frente da tela de usuários; confirmações visíveis em qualquer ponto da página.
 # 3.61.1: tela do SIM com as cores da 3.60.1 (fundo azul) e a organização da 3.61.0.
 # 3.61.0: tela do SIM com fundo claro e as entregas em destaque; quem falta só aparece pelo botão.
 # 3.60.2: publicar com telas abertas não recarrega o painel a cada arquivo trocado.
@@ -157,7 +158,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.61.1"
+APP_VERSION = "3.61.2"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -5940,7 +5941,7 @@ def _monitor_change_temporary_password():
     if metadata.get("monitor_ss_force_password_change") is not True:
         return
     with _auth_card("Crie sua senha pessoal"):
-        st.info("Este é o seu primeiro acesso. Por segurança, substitua a senha provisória antes de utilizar o painel.")
+        st.info("Você entrou com uma senha provisória. Por segurança, crie a sua antes de utilizar o painel.")
         st.caption("Use pelo menos 6 caracteres, incluindo uma letra maiúscula e um número.")
         with st.form("monitor_first_password_change_v336", border=False):
             password1 = st.text_input("Nova senha", type="password", autocomplete="new-password")
@@ -6104,7 +6105,7 @@ def _monitor_admin_reset_password(user):
                                  payload={"password": temporary, "app_metadata": app_meta})
     if not isinstance(result, dict) or str(result.get("id")) != uid:
         raise RuntimeError("O Supabase não confirmou a redefinição de senha.")
-    return {"email": user.get("email", ""), "password": temporary, "name": (user.get("user_metadata") or {}).get("name", "")}
+    return {"id": uid, "email": user.get("email", ""), "password": temporary, "name": _monitor_useradmin_name(user)}
 
 
 # v3.51.0 · Central institucional de Usuários e Permissões.
@@ -6277,6 +6278,30 @@ def _monitor_useradmin_finish(message):
     st.rerun()
 
 
+def _monitor_useradmin_deliver_password(creds, action, details=None):
+    """Guarda a senha antes da auditoria: mesmo sem o registro, a troca já valeu e a senha precisa aparecer."""
+    st.session_state["_monitor_created_credentials_v336"] = creds
+    creds["audited"] = _monitor_useradmin_audit_log(action, creds["id"], details)
+    st.rerun()
+
+
+@st.dialog("Senha provisória", dismissible=False)
+def _monitor_useradmin_password_dialog(creds):
+    """Janela na frente da tela: a página é longa, e a senha no topo dela passava despercebida."""
+    with st.container(key="ss_users_password"):
+        st.text(f"{creds['name']}\n{creds['email']}")
+        st.code(creds["password"], language=None, wrap_lines=True)
+        st.caption("Copie e envie por um canal privado. Depois de fechar, a senha não aparece de novo, e gerar outra cancela esta. "
+                   "No próximo acesso, o painel pede uma senha pessoal.")
+        if not creds.get("audited"):
+            st.error("A senha já vale, mas a mudança não entrou no histórico de auditoria.")
+        if st.button("Já copiei a senha", key="ss_users_hide_pw_v351", type="primary", use_container_width=True):
+            st.session_state.pop("_monitor_created_credentials_v336", None)
+            # Volta a pedir a confirmação: um clique a mais cancelaria a senha que acabou de ser enviada.
+            st.session_state[f"ss_users_password_confirm_{creds['id']}"] = False
+            st.rerun()
+
+
 def render_monitor_user_management():
     if not _com_is_admin():
         st.error("Somente administradores autorizados podem utilizar esta seção.")
@@ -6290,16 +6315,10 @@ def render_monitor_user_management():
 
     flash = st.session_state.pop("_monitor_useradmin_flash_v351", "")
     if flash:
-        st.success(flash)
+        st.toast(flash)
     creds = st.session_state.get("_monitor_created_credentials_v336")
     if isinstance(creds, dict):
-        with st.container(border=True):
-            st.success("Senha provisória gerada para " + str(creds.get("email", "")))
-            st.warning("Copie por canal privado. A senha será ocultada após dispensar este aviso.")
-            st.code(str(creds.get("password", "")), language=None)
-            if st.button("Ocultar senha provisória", key="ss_users_hide_pw_v351"):
-                st.session_state.pop("_monitor_created_credentials_v336", None)
-                st.rerun()
+        _monitor_useradmin_password_dialog(creds)
 
     try:
         users = _monitor_admin_list_users()
@@ -6363,12 +6382,8 @@ def render_monitor_user_management():
             if submit:
                 try:
                     _monitor_useradmin_audit_preflight()
-                    creds = _monitor_admin_create_user(name, email, profile)
-                    st.session_state["_monitor_created_credentials_v336"] = creds
-                    logged = _monitor_useradmin_audit_log("create", creds.get("id"),
-                                                          {"profile": profile})
-                    if logged:
-                        _monitor_useradmin_finish("Conta criada. Entregue a senha provisória por canal privado.")
+                    _monitor_useradmin_deliver_password(
+                        _monitor_admin_create_user(name, email, profile), "create", {"profile": profile})
                 except Exception as exc:
                     st.error("Não foi possível criar a conta: " + _auth_error_pt(exc))
 
@@ -6580,9 +6595,7 @@ def render_monitor_user_management():
                                  disabled=not confirm_reset, use_container_width=True):
                         try:
                             _monitor_useradmin_audit_preflight()
-                            st.session_state["_monitor_created_credentials_v336"] = _monitor_admin_reset_password(selected)
-                            if _monitor_useradmin_audit_log("reset_password",uid):
-                                _monitor_useradmin_finish("Senha provisória redefinida. Compartilhe por canal privado.")
+                            _monitor_useradmin_deliver_password(_monitor_admin_reset_password(selected), "reset_password")
                         except Exception as exc:
                             st.error(_auth_error_pt(exc))
 
@@ -8332,6 +8345,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.61.2 – Senha provisória à vista (28/12/2026):** ao redefinir uma senha ou criar uma conta, a senha provisória abre em uma janela na frente da tela, com o botão **Copiar**. Antes ela aparecia no topo da página, longe do botão. As outras confirmações de **Usuários e permissões** também passam a aparecer em qualquer ponto da página.
+
                 **3.61.1 – Cores de volta na tela do SIM (28/12/2026):** a organização da 3.61.0 continua, com as cores anteriores: fundo azul no mapa, verde-água para quem enviou e listras para quem enviou em parte.
 
                 **3.61.0 – Tela do SIM mais clara (28/12/2026):** o mapa fica sobre fundo branco, e o espaço ao lado é das entregas: a última em destaque, as oito anteriores, o total de cada dia e o andamento de prefeituras, câmaras e previdências. Quem ainda não enviou só aparece no botão **Ver quem falta**; depois de um minuto a tela volta sozinha às entregas.
