@@ -27,7 +27,7 @@ Tela própria das entregas do SIM (v3.60.0, 24/12/2026), no lugar da página da 
 
 Sem nenhuma leitura, a TV mostra a página original e a faixa do topo diz por quê. Em 24/12/2026 o firewall do site recusava o servidor do Streamlit Cloud (HTTP 403 no login): é preciso liberar os IPs de saída dele. O botão **Testar conexão com o SIM**, nas Configurações, mostra a resposta.
 
-`scripts/assets/sim_lista_base.json` é opcional e cobre esse caso: uma lista conferida à mão, no formato de `sim_painel.retrato()`, que vale só na competência dela. O robô marca o que chega depois. A leitura da API, quando volta, toma o lugar da lista.
+`scripts/assets/sim_lista_base.json` é opcional e cobre esse caso: uma lista conferida à mão, no formato de `sim_painel.retrato()`, que vale só na competência dela. O robô marca o que chega depois. A lista também pode sair da API de Dados Abertos do TCE (balancete da competência presente = entregue); ela não informa a hora do envio, então entra sem data a entrega que ninguém viu chegar. A leitura da API, quando volta, toma o lugar da lista.
 
 ## Nomes e clique no mapa
 
