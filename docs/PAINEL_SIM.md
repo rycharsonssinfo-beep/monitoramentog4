@@ -18,10 +18,10 @@ Tela própria das entregas do SIM (v3.60.0, 24/12/2026), no lugar da página da 
 
 ## O que a tela mostra
 
-- **Mapa** sobre fundo branco, cor que nenhum município usa. Quatro tons: completo, em parte, sem envio e não acompanhado. Eles se distinguem também para quem é daltônico (diferença mínima entre vizinhos: 11 em OKLab, nas três simulações); ao trocar um, conferir todos.
+- **Mapa** sobre fundo azul escuro: completo em verde-água, em parte listrado, sem envio em azul e não acompanhado quase no tom do fundo. São as cores da 3.60.1, que o usuário pediu de volta em 28/12/2026, depois de ver a versão de fundo branco (3.61.0) no painel.
 - **Últimas entregas:** a mais nova em destaque, com o recorte do município, e as oito anteriores.
 - **Entregas por dia**, nos últimos 14 dias. Só aparece quando pelo menos 90% das entregas têm data; com menos, o gráfico enganaria, e o andamento por tipo ocupa a largura toda.
-- **Ver quem falta** (botão embaixo da legenda): troca as entregas pela lista de quem não enviou, e o mapa pinta de amarelo só esses municípios. As páginas passam a cada 8 s, ou pelas setas. Na TV a tela volta às entregas depois de 1 minuto sem uso; no celular, quando a pessoa tocar em **Voltar às entregas**. Enquanto a lista está aberta, a rotação dos painéis espera.
+- **Ver quem falta** (botão embaixo da legenda): troca as entregas pela lista de quem não enviou, e o mapa pinta de amarelo só esses municípios (listrado, se já enviaram em parte). As páginas passam a cada 8 s, ou pelas setas. Na TV a tela volta às entregas depois de 1 minuto sem uso; no celular, quando a pessoa tocar em **Voltar às entregas**. Enquanto a lista está aberta, a rotação dos painéis espera.
 
 ## Sem acesso à Consulta TCE
 

@@ -1,19 +1,15 @@
 /* Tela do SIM e alerta de nova entrega (ver docs/PAINEL_SIM.md).
    As medidas são as de uma TV de 1920 px; sim_tela.js amplia ou reduz o quadro inteiro. */
 .sim-tela, .sim-cena {
-    --mar: #fff;             /* em volta do mapa: nenhum município tem esta cor */
-    --folha: #eaf1f8;        /* lado das entregas, o mesmo fundo do painel G4Flex */
-    /* Os quatro tons se distinguem também para daltônicos; ao trocar um, conferir todos. */
-    --fora: #dbe3ed;
-    --apagado: #adbfd6;
-    --parte: #1ba0b0;
-    --marca: #0c5f73;
-    --prazo: #f7a81b;        /* quem falta: só quando alguém pede */
-    --prazo-2: #ffdf9b;
+    --noite: #0b2347;        /* em volta do mapa e atrás do alerta */
+    --fora: #143460;
+    --apagado: #43649a;
+    --marca: #1fb4c1;
+    --marca-2: #0e8a97;      /* a mesma cor, mais escura, para o lado branco */
+    --prazo: #ffbf3c;        /* quem falta: só quando alguém pede */
     --tinta: #0b2347;
     --tinta-2: #4a6180;
-    --linha: #cfdbe8;
-    --noite: #0b2347;        /* fundo do alerta */
+    --linha: #d9e4ef;
 }
 /* No painel, a tela nova e a página original ocupam o mesmo lugar. */
 .sim-painel { position: absolute; inset: 0; }
@@ -21,7 +17,7 @@
 .iframe-panel[data-sim="original"] > .sim-painel { display: none; }
 .sim-tela {
     position: absolute; inset: 0; overflow: hidden;
-    background: var(--mar); color: var(--tinta);
+    background: var(--noite); color: var(--tinta);
     font-family: Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
 .sim-tela :is(h1, h2, h3, p, ul, ol) { margin: 0; padding: 0; }
@@ -30,83 +26,88 @@
 .sim-quadro { position: absolute; left: 0; top: 0; width: 1920px; height: 1032px; transform-origin: 0 0; }
 
 /* Lado do mapa: o número ocupa o mar; a legenda e o botão, o canto de baixo. */
-.sim-mapa { position: absolute; left: 0; top: 0; bottom: 0; width: 1010px; }
+.sim-mapa { position: absolute; left: 0; top: 0; bottom: 0; width: 1010px; color: #fff; }
 .sim-mapa .sim-estado { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sim-contorno path { fill: none; stroke: #7f97b6; stroke-width: 5; stroke-linejoin: round; }
-.sim-estado [data-codigo] { stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+.sim-contorno path { fill: none; stroke: #5f80b3; stroke-width: 5; stroke-linejoin: round; }
+.sim-estado [data-codigo] { stroke: var(--noite); stroke-width: 1.4; stroke-linejoin: round; }
 .sim-x { fill: var(--fora); }
 .sim-n { fill: var(--apagado); }
-.sim-m { fill: var(--parte); }
 .sim-c { fill: var(--marca); }
 .sim-pede .sim-n { fill: var(--prazo); }
-.sim-pede .sim-m { fill: var(--prazo-2); }
-.sim-borda { fill: none; stroke: var(--tinta); stroke-width: 4; stroke-linejoin: round; }
+/* Em parte: listras, com a cor de quem enviou sobre a de quem falta. */
+.sim-listra { fill: var(--marca); }
+.sim-listra-fundo { fill: var(--apagado); }
+.sim-listra-fundo-falta { fill: var(--prazo); }
+.sim-borda { fill: none; stroke: #fff; stroke-width: 4; stroke-linejoin: round; }
 .sim-aviso {
-    fill: var(--tinta); font-size: 26px; font-weight: 700;
-    paint-order: stroke; stroke: #fff; stroke-width: 7; stroke-linejoin: round;
+    fill: #fff; font-size: 26px; font-weight: 700;
+    paint-order: stroke; stroke: var(--noite); stroke-width: 7; stroke-linejoin: round;
 }
-/* Nomes: só dos acompanhados. A borda da cor do município mantém a leitura sobre as divisas. */
-.sim-nomes text { fill: var(--tinta); font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--apagado); stroke-width: 2.6; stroke-linejoin: round; }
-.sim-nomes .sim-nome-m { stroke: var(--parte); }
-.sim-nomes .sim-nome-c { fill: #fff; stroke: var(--marca); }
-.sim-pede .sim-nomes .sim-nome-n { stroke: var(--prazo); }
-.sim-pede .sim-nomes .sim-nome-m { stroke: var(--prazo-2); }
+/* Nomes: só dos acompanhados. A borda mantém a leitura sobre as divisas e as listras. */
+.sim-nomes text { fill: #fff; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--apagado); stroke-width: 2.4; stroke-linejoin: round; }
+.sim-nomes .sim-nome-c { fill: var(--noite); stroke: var(--marca); }
+.sim-nomes .sim-nome-m { stroke: var(--noite); stroke-width: 3.4; }
+.sim-pede .sim-nomes .sim-nome-n { fill: var(--noite); stroke: var(--prazo); }
 .sim-nomes :is(.sim-nome-x, .sim-dobrado) { display: none; }
 /* O mapa e as linhas das listas respondem ao clique; o que está por cima do mapa, não. */
 .sim-nomes, .sim-borda, .sim-aviso, .sim-mar, .sim-prazo, .sim-legenda, .sim-dica { pointer-events: none; }
 .sim-tela [data-codigo] { cursor: pointer; }
 .sim-tela .sim-x { cursor: default; }
 @media (hover: hover) {
-    .sim-estado [data-codigo]:not(.sim-x):hover { filter: brightness(1.08) saturate(1.15); }
+    .sim-estado [data-codigo]:not(.sim-x):hover { filter: brightness(1.22); }
     :is(.sim-faltam, .sim-chegaram) li:hover b, .sim-destaque[data-codigo]:hover strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 }
 .sim-dica {
     position: absolute; z-index: 2; max-width: 460px; padding: 12px 18px 13px; border-radius: 10px;
-    background: var(--tinta); color: #c7d5e6; box-shadow: 0 6px 24px rgb(11 35 71 / .28); font-size: 21px; line-height: 1.25;
+    background: #fff; color: var(--tinta-2); box-shadow: 0 6px 26px rgb(2 10 26 / .45); font-size: 21px; line-height: 1.25;
 }
-.sim-dica b { display: block; font-size: 25px; color: #fff; }
+.sim-dica b { display: block; font-size: 25px; color: var(--tinta); }
 .sim-mar { position: absolute; right: 44px; top: 30px; text-align: right; }
 .sim-placar { display: block; margin-right: 8px; padding-top: 12px; font-size: 214px; font-weight: 700; line-height: .8; letter-spacing: -.045em; }
 .sim-mar p { margin-top: 30px; font-size: 37px; line-height: 1.16; font-weight: 600; letter-spacing: -.01em; }
-.sim-total { width: 228px; height: 14px; margin: 20px 0 0 auto; border-radius: 7px; background: var(--fora); overflow: hidden; }
+.sim-total { width: 228px; height: 14px; margin: 20px 0 0 auto; border-radius: 7px; background: var(--apagado); overflow: hidden; }
 .sim-total i { display: block; height: 100%; background: var(--marca); }
+.sim-pede .sim-placar { color: var(--prazo); }
 .sim-pede .sim-total { background: var(--prazo); }
-.sim-prazo { position: absolute; right: 44px; top: 47%; text-align: right; font-size: 27px; line-height: 1.24; font-weight: 500; color: var(--tinta-2); }
-.sim-prazo strong { display: block; margin-bottom: 6px; font-size: 74px; line-height: 1; font-weight: 700; letter-spacing: -.035em; color: var(--tinta); }
+.sim-prazo { position: absolute; right: 44px; top: 47%; text-align: right; font-size: 27px; line-height: 1.24; font-weight: 500; color: #dbe6f2; }
+.sim-prazo strong { display: block; margin-bottom: 6px; font-size: 74px; line-height: 1; font-weight: 700; letter-spacing: -.035em; color: #fff; }
 .sim-prazo .sim-fim { font-size: 52px; }         /* "Encerrado" não pode encostar no mapa */
 .sim-legenda {
     position: absolute; left: 668px; bottom: 118px;
     display: grid; grid-template-columns: 28px auto; align-items: center; gap: 12px 16px;
-    font-size: 24px; font-weight: 500; color: var(--tinta-2); white-space: nowrap;
+    font-size: 24px; font-weight: 500; color: #dbe6f2; white-space: nowrap;
 }
-.sim-legenda h2 { grid-column: 1 / -1; margin-bottom: 3px; font-size: 26px; font-weight: 700; color: var(--tinta); }
+.sim-legenda h2 { grid-column: 1 / -1; margin-bottom: 3px; font-size: 26px; font-weight: 700; color: #fff; }
 .sim-legenda svg { width: 28px; height: 28px; }
-.sim-legenda b { display: inline-block; min-width: 40px; margin-right: 4px; text-align: right; font-size: 30px; font-weight: 700; color: var(--tinta); }
-.sim-legenda .sim-fraca { font-size: 21px; }
-.sim-legenda .sim-fraca b { font-size: 26px; color: var(--tinta-2); }
+.sim-legenda .sim-x { stroke: #5f80b3; stroke-width: 1.6; }
+.sim-legenda b { display: inline-block; min-width: 40px; margin-right: 4px; text-align: right; font-size: 30px; font-weight: 700; color: #fff; }
+.sim-legenda .sim-fraca { font-size: 21px; color: #9db2cc; }
+.sim-legenda .sim-fraca b { font-size: 26px; color: #9db2cc; }
 .sim-botao {
-    min-height: 56px; padding: 0 24px; border: 1.5px solid #8ba1bd; border-radius: 10px;
+    min-height: 56px; padding: 0 24px; border: 1.5px solid #9db2cc; border-radius: 10px;
     background: #fff; color: var(--tinta); font-family: inherit; font-size: 22px; font-weight: 600; cursor: pointer;
 }
 .sim-botao:hover { border-color: var(--tinta); }
-.sim-botao:focus-visible { outline: 3px solid var(--marca); outline-offset: 3px; }
-.sim-alterna { position: absolute; left: 668px; right: 44px; bottom: 36px; }
+.sim-botao:focus-visible { outline: 3px solid var(--marca-2); outline-offset: 3px; }
+.sim-alterna { position: absolute; left: 668px; right: 44px; bottom: 36px; border-color: #5f80b3; background: var(--fora); color: #fff; }
+.sim-alterna:hover { border-color: #dbe6f2; }
+.sim-alterna:focus-visible { outline-color: var(--marca); }
 
 /* Lado das entregas */
 .sim-listas {
     position: absolute; left: 1010px; top: 0; right: 0; bottom: 0;
-    display: flex; flex-direction: column; padding: 30px 48px; background: var(--folha);
+    display: flex; flex-direction: column; padding: 30px 48px; background: #fff;
 }
 .sim-bloco { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sim-bloco h2 { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
 .sim-bloco > p { margin-top: 14px; font-size: 24px; line-height: 1.4; color: var(--tinta-2); }
 .sim-bloco li { border-top: 1px solid var(--linha); }
-.sim-destaque { flex: none; display: grid; grid-template-columns: 176px minmax(0, 1fr); align-items: center; column-gap: 30px; height: 196px; margin: 18px -18px 12px; padding: 0 24px 0 18px; border-radius: 14px; background: #fff; }
+.sim-destaque { flex: none; display: grid; grid-template-columns: 176px minmax(0, 1fr); align-items: center; column-gap: 30px; height: 196px; margin: 18px -18px 12px; padding: 0 24px 0 18px; border-radius: 14px; background: #dcf2f4; }
 .sim-recorte { width: 176px; height: 168px; overflow: visible; filter: drop-shadow(0 5px 7px rgb(11 35 71 / .22)); }
 .sim-recorte path { stroke: #fff; stroke-width: 5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .sim-destaque strong { display: block; font-size: var(--letra, 60px); font-weight: 700; line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; }
-.sim-destaque p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: 28px; font-weight: 500; color: #2c4a63; }
-.sim-destaque em { padding: 3px 14px 4px; border-radius: 999px; background: var(--marca); color: #fff; font-size: 21px; font-style: normal; font-weight: 600; }
+.sim-destaque p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: 28px; font-weight: 500; color: #23505c; }
+.sim-destaque em { padding: 3px 14px 4px; border-radius: 999px; background: #0a6f7b; color: #fff; font-size: 21px; font-style: normal; font-weight: 600; }
 .sim-chegaram ul { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr)); }
 .sim-chegaram li { display: grid; grid-template-columns: minmax(0, 1fr) 190px 160px; align-items: center; font-size: 23px; color: var(--tinta-2); }
 .sim-chegaram li:first-child { border-top: 0; }
@@ -120,18 +121,17 @@
 .sim-ritmo ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 8px; margin-top: 12px; }
 .sim-ritmo li { display: grid; grid-template-rows: 26px 116px 26px; justify-items: center; text-align: center; }
 .sim-ritmo b { align-self: end; font-size: 20px; font-weight: 600; line-height: 1.2; }
-.sim-ritmo .sim-coluna { display: flex; align-items: flex-end; width: 100%; border-bottom: 2px solid #8ba1bd; }
-.sim-ritmo i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: var(--parte); }
+.sim-ritmo .sim-coluna { display: flex; align-items: flex-end; width: 100%; border-bottom: 2px solid #9db2cc; }
+.sim-ritmo i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: var(--marca-2); }
 .sim-ritmo li span { align-self: end; margin-inline: -10px; font-size: 18px; color: var(--tinta-2); }
-.sim-ritmo li:last-child i { background: var(--marca); }
 .sim-ritmo li:last-child span { font-weight: 700; color: var(--tinta); }
 .sim-tipos { display: grid; align-content: space-between; row-gap: 14px; }
 .sim-tipos > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
 .sim-tipos h3 { font-size: 23px; font-weight: 600; }
 .sim-tipos p { font-size: 21px; font-weight: 500; white-space: nowrap; color: var(--tinta-2); }
 .sim-tipos p b { margin-right: 6px; font-size: 32px; font-weight: 700; letter-spacing: -.02em; color: var(--tinta); }
-.sim-barra { flex: 0 0 100%; height: 12px; margin-top: 5px; border-radius: 6px; background: #c9d6e4; overflow: hidden; }
-.sim-barra i { display: block; height: 100%; background: var(--marca); }
+.sim-barra { flex: 0 0 100%; height: 12px; margin-top: 5px; border-radius: 6px; background: #d5dfeb; overflow: hidden; }
+.sim-barra i { display: block; height: 100%; background: var(--marca-2); }
 .sim-largo { grid-template-columns: 1fr; }
 .sim-largo .sim-tipos { grid-auto-flow: column; column-gap: 40px; }
 
@@ -154,7 +154,7 @@
 .sim-aberto li svg { width: 30px; height: 30px; }
 .sim-aberto li b { font-size: 32px; font-weight: 600; letter-spacing: -.01em; color: var(--tinta); }
 .sim-aberto li time { text-align: right; }
-.sim-aberto .sim-feito span { font-weight: 600; color: var(--marca); }
+.sim-aberto .sim-feito span { font-weight: 600; color: #0a6f7b; }
 .sim-aberto .sim-botao { align-self: flex-start; margin-top: 18px; }
 
 /* Antes da primeira leitura */
@@ -186,15 +186,15 @@
 .sim-soma { position: absolute; left: 968px; bottom: 84px; width: 430px; transform-origin: 0 80%; }
 .sim-soma b { display: block; font-size: 116px; line-height: .9; font-weight: 700; letter-spacing: -.045em; transform-origin: 0 80%; }
 .sim-soma span { display: block; margin-top: 16px; font-size: 28px; font-weight: 500; color: #dbe6f2; }
-.sim-soma div { height: 16px; margin-top: 20px; border-radius: 8px; overflow: hidden; background: rgb(255 255 255 / .24); }
-.sim-soma i { display: block; height: 100%; background: #22bcc8; }
+.sim-soma div { height: 16px; margin-top: 20px; border-radius: 8px; overflow: hidden; background: var(--apagado); }
+.sim-soma i { display: block; height: 100%; background: var(--marca); }
 .sim-mascote { position: absolute; right: 30px; bottom: 20px; width: 450px; height: 450px; transform-origin: 50% 100%; }
 .sim-mascote > * { width: 100%; height: 100%; object-fit: contain; }
 
 /* Celular: a tela rola inteira, com o mapa em cima e as entregas embaixo. */
-.sim-fone { overflow-y: auto; background: var(--folha); }
+.sim-fone { overflow-y: auto; background: #fff; }
 .sim-fone .sim-quadro { position: relative; width: auto; height: auto; }
-.sim-fone .sim-mapa { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 16px; width: auto; padding: 18px 16px 20px; background: var(--mar); }
+.sim-fone .sim-mapa { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 16px; width: auto; padding: 18px 16px 20px; background: var(--noite); }
 .sim-fone .sim-mapa .sim-estado { position: relative; inset: auto; height: auto; max-width: 560px; aspect-ratio: 1010 / 1032; margin: 10px auto 0; }
 .sim-fone :is(.sim-mar, .sim-prazo, .sim-legenda, .sim-alterna) { position: static; text-align: left; }
 .sim-fone .sim-mar { display: grid; grid-template-columns: auto 1fr; align-items: end; column-gap: 12px; order: 1; }
@@ -251,7 +251,7 @@
 .sim-fone .sim-aberto li time:empty { display: none; }
 .sim-fone .sim-espera { margin: 30px auto; font-size: 18px; text-align: center; }
 
-.sim-cena .sim-fone { overflow: hidden; background: var(--mar); }
+.sim-cena .sim-fone { overflow: hidden; background: var(--noite); }
 .sim-cena .sim-fone .sim-listas { visibility: hidden; }
 .sim-fone .sim-camada { inset: 0 0 auto; }
 .sim-fone .sim-recado { left: 22px; right: 22px; top: 45%; }
