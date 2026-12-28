@@ -115,6 +115,13 @@ class MainAppTest(AppTestCase):
         self.entrar(Supabase())
         self.assertIn("sim_alerts", config_settings.SHARED_SETTINGS)
 
+    def test_publishing_does_not_reload_the_screens_for_every_file(self):
+        self.entrar(Supabase())
+        pastas = {pasta.name for pasta in RAIZ.iterdir() if pasta.is_dir()}
+        soltas = [nome for nome, modulo in list(sys.modules.items())
+                  if nome.split(".")[0] in pastas and not getattr(modulo, "__file__", None)]
+        self.assertEqual(soltas, [], "pasta importada sem __init__.py: o Streamlit vigia todos os arquivos dela")
+
     def test_shared_settings_survive_a_wiped_server(self):
         servidor = Supabase()
         antes = {

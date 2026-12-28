@@ -1,14 +1,19 @@
 /* Tela do SIM e alerta de nova entrega (ver docs/PAINEL_SIM.md).
    As medidas são as de uma TV de 1920 px; sim_tela.js amplia ou reduz o quadro inteiro. */
 .sim-tela, .sim-cena {
-    --noite: #0b2347;
-    --fora: #143460;
-    --apagado: #43649a;
-    --marca: #1fb4c1;
-    --prazo: #ffbf3c;
+    --mar: #fff;             /* em volta do mapa: nenhum município tem esta cor */
+    --folha: #eaf1f8;        /* lado das entregas, o mesmo fundo do painel G4Flex */
+    /* Os quatro tons se distinguem também para daltônicos; ao trocar um, conferir todos. */
+    --fora: #dbe3ed;
+    --apagado: #adbfd6;
+    --parte: #1ba0b0;
+    --marca: #0c5f73;
+    --prazo: #f7a81b;        /* quem falta: só quando alguém pede */
+    --prazo-2: #ffdf9b;
     --tinta: #0b2347;
     --tinta-2: #4a6180;
-    --linha: #d9e4ef;
+    --linha: #cfdbe8;
+    --noite: #0b2347;        /* fundo do alerta */
 }
 /* No painel, a tela nova e a página original ocupam o mesmo lugar. */
 .sim-painel { position: absolute; inset: 0; }
@@ -16,134 +21,153 @@
 .iframe-panel[data-sim="original"] > .sim-painel { display: none; }
 .sim-tela {
     position: absolute; inset: 0; overflow: hidden;
-    background: var(--noite); color: var(--tinta);
+    background: var(--mar); color: var(--tinta);
     font-family: Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
-.sim-tela :is(h1, h2, h3, p, ul) { margin: 0; padding: 0; }
+.sim-tela :is(h1, h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+.sim-tela li { list-style: none; }
 .sim-tela svg { display: block; }
 .sim-quadro { position: absolute; left: 0; top: 0; width: 1920px; height: 1032px; transform-origin: 0 0; }
 
-/* Lado do mapa: o número ocupa o mar, e a legenda, o canto de baixo. */
-.sim-mapa { position: absolute; left: 0; top: 0; bottom: 0; width: 1010px; color: #fff; }
+/* Lado do mapa: o número ocupa o mar; a legenda e o botão, o canto de baixo. */
+.sim-mapa { position: absolute; left: 0; top: 0; bottom: 0; width: 1010px; }
 .sim-mapa .sim-estado { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sim-contorno path { fill: none; stroke: #5f80b3; stroke-width: 5; stroke-linejoin: round; }
-.sim-estado [data-codigo] { stroke: var(--noite); stroke-width: 1.4; stroke-linejoin: round; }
+.sim-contorno path { fill: none; stroke: #7f97b6; stroke-width: 5; stroke-linejoin: round; }
+.sim-estado [data-codigo] { stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
 .sim-x { fill: var(--fora); }
 .sim-n { fill: var(--apagado); }
+.sim-m { fill: var(--parte); }
 .sim-c { fill: var(--marca); }
-.sim-final .sim-n { fill: var(--prazo); }
-.sim-listra { fill: var(--marca); }
-.sim-listra-fundo { fill: var(--apagado); }
-.sim-listra-fundo-final { fill: var(--prazo); }
-.sim-aviso path { fill: none; stroke: #fff; stroke-width: 3.6; stroke-linejoin: round; }
-.sim-aviso text {
-    fill: #fff; font-size: 25px; font-weight: 700;
-    paint-order: stroke; stroke: var(--noite); stroke-width: 7; stroke-linejoin: round;
+.sim-pede .sim-n { fill: var(--prazo); }
+.sim-pede .sim-m { fill: var(--prazo-2); }
+.sim-borda { fill: none; stroke: var(--tinta); stroke-width: 4; stroke-linejoin: round; }
+.sim-aviso {
+    fill: var(--tinta); font-size: 26px; font-weight: 700;
+    paint-order: stroke; stroke: #fff; stroke-width: 7; stroke-linejoin: round;
 }
-/* Nomes: só dos acompanhados. A borda escura mantém a leitura sobre as listras. */
-.sim-nomes text { fill: #fff; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--apagado); stroke-width: 2.4; stroke-linejoin: round; }
-.sim-nomes .sim-nome-c { fill: var(--noite); stroke: var(--marca); }
-.sim-nomes .sim-nome-m { stroke: var(--noite); stroke-width: 3.4; }
-.sim-final .sim-nomes .sim-nome-n { fill: var(--noite); stroke: var(--prazo); }
+/* Nomes: só dos acompanhados. A borda da cor do município mantém a leitura sobre as divisas. */
+.sim-nomes text { fill: var(--tinta); font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--apagado); stroke-width: 2.6; stroke-linejoin: round; }
+.sim-nomes .sim-nome-m { stroke: var(--parte); }
+.sim-nomes .sim-nome-c { fill: #fff; stroke: var(--marca); }
+.sim-pede .sim-nomes .sim-nome-n { stroke: var(--prazo); }
+.sim-pede .sim-nomes .sim-nome-m { stroke: var(--prazo-2); }
 .sim-nomes :is(.sim-nome-x, .sim-dobrado) { display: none; }
 /* O mapa e as linhas das listas respondem ao clique; o que está por cima do mapa, não. */
-.sim-nomes, .sim-aviso, .sim-mar, .sim-prazo, .sim-legenda, .sim-dica { pointer-events: none; }
+.sim-nomes, .sim-borda, .sim-aviso, .sim-mar, .sim-prazo, .sim-legenda, .sim-dica { pointer-events: none; }
 .sim-tela [data-codigo] { cursor: pointer; }
 .sim-tela .sim-x { cursor: default; }
 @media (hover: hover) {
-    .sim-estado [data-codigo]:not(.sim-x):hover { filter: brightness(1.22); }
-    .sim-faltam li:hover b, .sim-chegaram li:hover b { text-decoration: underline; text-underline-offset: 4px; }
+    .sim-estado [data-codigo]:not(.sim-x):hover { filter: brightness(1.08) saturate(1.15); }
+    :is(.sim-faltam, .sim-chegaram) li:hover b, .sim-destaque[data-codigo]:hover strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 }
 .sim-dica {
     position: absolute; z-index: 2; max-width: 460px; padding: 12px 18px 13px; border-radius: 10px;
-    background: #fff; color: var(--tinta-2); box-shadow: 0 6px 26px rgb(2 10 26 / .45); font-size: 21px; line-height: 1.25;
+    background: var(--tinta); color: #c7d5e6; box-shadow: 0 6px 24px rgb(11 35 71 / .28); font-size: 21px; line-height: 1.25;
 }
-.sim-dica b { display: block; font-size: 25px; color: var(--tinta); }
-.sim-mar { position: absolute; right: 40px; top: 30px; text-align: right; }
+.sim-dica b { display: block; font-size: 25px; color: #fff; }
+.sim-mar { position: absolute; right: 44px; top: 30px; text-align: right; }
 .sim-placar { display: block; margin-right: 8px; padding-top: 12px; font-size: 214px; font-weight: 700; line-height: .8; letter-spacing: -.045em; }
 .sim-mar p { margin-top: 30px; font-size: 37px; line-height: 1.16; font-weight: 600; letter-spacing: -.01em; }
-.sim-total { width: 228px; height: 14px; margin: 20px 0 0 auto; border-radius: 7px; background: var(--apagado); overflow: hidden; }
+.sim-total { width: 228px; height: 14px; margin: 20px 0 0 auto; border-radius: 7px; background: var(--fora); overflow: hidden; }
 .sim-total i { display: block; height: 100%; background: var(--marca); }
-.sim-prazo { position: absolute; right: 40px; top: 49.6%; text-align: right; font-size: 27px; line-height: 1.24; font-weight: 500; color: #dbe6f2; }
-.sim-prazo strong { display: block; margin-bottom: 6px; font-size: 74px; line-height: 1; font-weight: 700; letter-spacing: -.035em; color: #fff; }
-.sim-final :is(.sim-prazo strong, .sim-placar) { color: var(--prazo); }
-.sim-final .sim-total { background: var(--prazo); }
+.sim-pede .sim-total { background: var(--prazo); }
+.sim-prazo { position: absolute; right: 44px; top: 47%; text-align: right; font-size: 27px; line-height: 1.24; font-weight: 500; color: var(--tinta-2); }
+.sim-prazo strong { display: block; margin-bottom: 6px; font-size: 74px; line-height: 1; font-weight: 700; letter-spacing: -.035em; color: var(--tinta); }
+.sim-prazo .sim-fim { font-size: 52px; }         /* "Encerrado" não pode encostar no mapa */
 .sim-legenda {
-    position: absolute; left: 688px; bottom: 36px;
-    display: grid; grid-template-columns: 30px auto; align-items: center; gap: 15px 16px;
-    font-size: 24px; font-weight: 500; color: #dbe6f2; white-space: nowrap;
+    position: absolute; left: 668px; bottom: 118px;
+    display: grid; grid-template-columns: 28px auto; align-items: center; gap: 12px 16px;
+    font-size: 24px; font-weight: 500; color: var(--tinta-2); white-space: nowrap;
 }
-.sim-legenda h2 { grid-column: 1 / -1; margin-bottom: 3px; font-size: 26px; font-weight: 700; color: #fff; }
-.sim-legenda svg { width: 30px; height: 30px; }
-.sim-legenda .sim-x { stroke: #5f80b3; stroke-width: 1.6; }
-.sim-legenda b { display: inline-block; min-width: 40px; margin-right: 4px; text-align: right; font-size: 31px; font-weight: 700; color: #fff; }
-.sim-legenda .sim-fraca { font-size: 20px; color: #9db2cc; }
-.sim-legenda .sim-fraca b { font-size: 25px; font-weight: 600; color: #9db2cc; }
+.sim-legenda h2 { grid-column: 1 / -1; margin-bottom: 3px; font-size: 26px; font-weight: 700; color: var(--tinta); }
+.sim-legenda svg { width: 28px; height: 28px; }
+.sim-legenda b { display: inline-block; min-width: 40px; margin-right: 4px; text-align: right; font-size: 30px; font-weight: 700; color: var(--tinta); }
+.sim-legenda .sim-fraca { font-size: 21px; }
+.sim-legenda .sim-fraca b { font-size: 26px; color: var(--tinta-2); }
+.sim-botao {
+    min-height: 56px; padding: 0 24px; border: 1.5px solid #8ba1bd; border-radius: 10px;
+    background: #fff; color: var(--tinta); font-family: inherit; font-size: 22px; font-weight: 600; cursor: pointer;
+}
+.sim-botao:hover { border-color: var(--tinta); }
+.sim-botao:focus-visible { outline: 3px solid var(--marca); outline-offset: 3px; }
+.sim-alterna { position: absolute; left: 668px; right: 44px; bottom: 36px; }
 
-/* Lado das listas */
+/* Lado das entregas */
 .sim-listas {
     position: absolute; left: 1010px; top: 0; right: 0; bottom: 0;
-    display: flex; flex-direction: column; padding: 26px 40px 18px 44px; background: #fff;
+    display: flex; flex-direction: column; padding: 30px 48px; background: var(--folha);
 }
-.sim-tipos { flex: none; display: grid; grid-template-columns: repeat(var(--tipos, 3), 1fr); gap: 34px; }
-.sim-tipos h3 { font-size: 23px; font-weight: 600; line-height: 1.2; }
-.sim-tipos p { display: flex; align-items: baseline; gap: 7px; margin-top: 2px; font-size: 22px; font-weight: 500; color: var(--tinta-2); }
-.sim-tipos p b { font-size: 50px; line-height: 1.05; font-weight: 700; letter-spacing: -.03em; color: var(--tinta); }
-.sim-barra { height: 12px; margin-top: 8px; border-radius: 6px; background: #d5dfeb; overflow: hidden; }
-.sim-barra i { display: block; height: 100%; background: #0e8a97; }
-.sim-bloco header { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
-.sim-bloco h2 { font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
-.sim-bloco header span { font-size: 20px; font-weight: 500; color: var(--tinta-2); }
-.sim-bloco header i { font-style: normal; }
-.sim-bloco > p { margin-top: 14px; font-size: 22px; line-height: 1.4; color: var(--tinta-2); }
-.sim-bloco ul { margin-top: 10px; }
-.sim-bloco li { list-style: none; border-top: 1px solid var(--linha); }
-.sim-chegaram { flex: none; margin-top: 32px; }
-.sim-chegaram li { display: grid; grid-template-columns: minmax(0, 1fr) 170px 160px; align-items: center; height: 54px; font-size: 21px; color: var(--tinta-2); }
+.sim-bloco { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sim-bloco h2 { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
+.sim-bloco > p { margin-top: 14px; font-size: 24px; line-height: 1.4; color: var(--tinta-2); }
+.sim-bloco li { border-top: 1px solid var(--linha); }
+.sim-destaque { flex: none; display: grid; grid-template-columns: 176px minmax(0, 1fr); align-items: center; column-gap: 30px; height: 196px; margin: 18px -18px 12px; padding: 0 24px 0 18px; border-radius: 14px; background: #fff; }
+.sim-recorte { width: 176px; height: 168px; overflow: visible; filter: drop-shadow(0 5px 7px rgb(11 35 71 / .22)); }
+.sim-recorte path { stroke: #fff; stroke-width: 5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sim-destaque strong { display: block; font-size: var(--letra, 60px); font-weight: 700; line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; }
+.sim-destaque p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; font-size: 28px; font-weight: 500; color: #2c4a63; }
+.sim-destaque em { padding: 3px 14px 4px; border-radius: 999px; background: var(--marca); color: #fff; font-size: 21px; font-style: normal; font-weight: 600; }
+.sim-chegaram ul { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr)); }
+.sim-chegaram li { display: grid; grid-template-columns: minmax(0, 1fr) 190px 160px; align-items: center; font-size: 23px; color: var(--tinta-2); }
+.sim-chegaram li:first-child { border-top: 0; }
 .sim-chegaram li b { overflow: hidden; text-overflow: ellipsis; font-size: 28px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; color: var(--tinta); }
 .sim-chegaram li time { text-align: right; }
-.sim-chegaram li:first-child { margin: 0 -18px; padding: 0 18px; border: 0; border-radius: 10px; background: #dcf2f4; color: #23505c; }
-.sim-chegaram li:first-child + li { border-top: 0; }
-.sim-faltam { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 30px; }
-.sim-faltam ul { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--linhas, 8), minmax(0, 1fr)); column-gap: 36px; }
-.sim-faltam li { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 14px; align-items: center; }
-.sim-faltam li svg { width: 22px; height: 22px; }
+
+/* Embaixo: ritmo das entregas e andamento por tipo */
+.sim-rodape { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 286px; column-gap: 52px; margin-top: 18px; padding-top: 24px; border-top: 2px solid var(--linha); }
+.sim-ritmo h2 { font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
+.sim-ritmo header span { display: block; margin-top: 2px; font-size: 20px; color: var(--tinta-2); }
+.sim-ritmo ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 8px; margin-top: 12px; }
+.sim-ritmo li { display: grid; grid-template-rows: 26px 116px 26px; justify-items: center; text-align: center; }
+.sim-ritmo b { align-self: end; font-size: 20px; font-weight: 600; line-height: 1.2; }
+.sim-ritmo .sim-coluna { display: flex; align-items: flex-end; width: 100%; border-bottom: 2px solid #8ba1bd; }
+.sim-ritmo i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: var(--parte); }
+.sim-ritmo li span { align-self: end; margin-inline: -10px; font-size: 18px; color: var(--tinta-2); }
+.sim-ritmo li:last-child i { background: var(--marca); }
+.sim-ritmo li:last-child span { font-weight: 700; color: var(--tinta); }
+.sim-tipos { display: grid; align-content: space-between; row-gap: 14px; }
+.sim-tipos > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
+.sim-tipos h3 { font-size: 23px; font-weight: 600; }
+.sim-tipos p { font-size: 21px; font-weight: 500; white-space: nowrap; color: var(--tinta-2); }
+.sim-tipos p b { margin-right: 6px; font-size: 32px; font-weight: 700; letter-spacing: -.02em; color: var(--tinta); }
+.sim-barra { flex: 0 0 100%; height: 12px; margin-top: 5px; border-radius: 6px; background: #c9d6e4; overflow: hidden; }
+.sim-barra i { display: block; height: 100%; background: var(--marca); }
+.sim-largo { grid-template-columns: 1fr; }
+.sim-largo .sim-tipos { grid-auto-flow: column; column-gap: 40px; }
+
+/* Quem falta: só pelo botão */
+.sim-faltam header { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.sim-faltam header p { margin-top: 4px; font-size: 24px; color: var(--tinta-2); }
+.sim-paginas { flex: none; display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 500; color: var(--tinta-2); }
+.sim-paginas .sim-botao { width: 56px; padding: 0 0 4px; font-size: 32px; line-height: 1; }
+.sim-faltam ul { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--linhas, 14), minmax(0, 66px)); column-gap: 40px; margin-top: 20px; }
+.sim-faltam li { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 14px; align-items: center; }
+.sim-faltam li svg { width: 24px; height: 24px; }
 .sim-faltam li :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sim-faltam li b { font-size: 24px; line-height: 1.12; font-weight: 600; }
-.sim-faltam li span { font-size: 18px; line-height: 1.2; color: var(--tinta-2); }
-.sim-aberto { margin-top: 44px; }
-.sim-aberto h2 { font-size: 58px; line-height: 1.05; letter-spacing: -.03em; }
-.sim-aberto > p { margin-top: 12px; font-size: 28px; }
-.sim-aberto button {
-    flex: none; align-self: flex-start; min-height: 56px; padding: 0 24px; border: 1.5px solid #9db2cc; border-radius: 10px;
-    background: #fff; color: var(--tinta); font-family: inherit; font-size: 21px; font-weight: 600; cursor: pointer;
-}
-.sim-aberto button:hover { background: #eef4fa; }
-.sim-aberto button:focus-visible { outline: 3px solid #0e8a97; outline-offset: 3px; }
-.sim-aberto ul { margin-top: 26px; }
-.sim-aberto li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 240px 160px; column-gap: 18px; align-items: center; min-height: 86px; font-size: 25px; color: var(--tinta-2); }
+.sim-faltam li b { font-size: 26px; line-height: 1.14; font-weight: 600; letter-spacing: -.01em; }
+.sim-faltam li span { font-size: 20px; line-height: 1.2; color: var(--tinta-2); }
+
+/* Município aberto pelo clique */
+.sim-aberto .sim-destaque { margin-top: 0; }
+.sim-aberto li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 230px 170px; column-gap: 18px; align-items: center; min-height: 84px; font-size: 25px; color: var(--tinta-2); }
+.sim-aberto li:first-child { border-top: 0; }
 .sim-aberto li svg { width: 30px; height: 30px; }
 .sim-aberto li b { font-size: 32px; font-weight: 600; letter-spacing: -.01em; color: var(--tinta); }
 .sim-aberto li time { text-align: right; }
-.sim-aberto .sim-feito span { font-weight: 600; color: #0a6f7b; }
-.sim-final .sim-aberto li .sim-n { fill: var(--prazo); }
-.sim-final .sim-faltam li b { font-size: 28px; }
-.sim-final .sim-faltam li span { font-size: 20px; }
-.sim-bloco > .sim-tudo { font-size: 30px; font-weight: 600; color: #0a6f7b; }
+.sim-aberto .sim-feito span { font-weight: 600; color: var(--marca); }
+.sim-aberto .sim-botao { align-self: flex-start; margin-top: 18px; }
 
 /* Antes da primeira leitura */
-.sim-vazia :is(.sim-mar, .sim-prazo, .sim-legenda) { display: none; }
+.sim-vazia :is(.sim-mar, .sim-prazo, .sim-legenda, .sim-alterna) { display: none; }
 .sim-espera { margin: auto; font-size: 34px; font-weight: 600; color: var(--tinta-2); }
 
 /* Alerta: o município é recortado do mapa e cresce na tela. */
 .sim-cena { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: var(--noite); }
 .sim-camada { position: absolute; inset: 0; color: #fff; }
-.sim-veu { position: absolute; top: 0; bottom: 0; background: var(--noite); }
-.sim-veu-mapa { left: 0; right: 0; }
-.sim-veu-listas { left: 1000px; right: 0; }          /* começa antes das listas para não sobrar um fio na emenda */
+.sim-veu { position: absolute; inset: 0; background: var(--noite); }
 .sim-so-mapa .sim-listas { display: none; }
 /* Camadas próprias: o mapa de baixo não é redesenhado a cada quadro da cena. */
-.sim-veu { will-change: opacity; }
+.sim-veu, .sim-cena .sim-listas { will-change: opacity; }
 .sim-voo, .sim-recado > *, .sim-soma, .sim-mascote { will-change: transform; }
 .sim-voo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .sim-furo { fill: #061530; stroke: #9fb6d4; stroke-width: 2; stroke-dasharray: 5 5; }
@@ -162,69 +186,74 @@
 .sim-soma { position: absolute; left: 968px; bottom: 84px; width: 430px; transform-origin: 0 80%; }
 .sim-soma b { display: block; font-size: 116px; line-height: .9; font-weight: 700; letter-spacing: -.045em; transform-origin: 0 80%; }
 .sim-soma span { display: block; margin-top: 16px; font-size: 28px; font-weight: 500; color: #dbe6f2; }
-.sim-soma div { height: 16px; margin-top: 20px; border-radius: 8px; overflow: hidden; background: var(--apagado); }
-.sim-soma i { display: block; height: 100%; background: var(--marca); }
+.sim-soma div { height: 16px; margin-top: 20px; border-radius: 8px; overflow: hidden; background: rgb(255 255 255 / .24); }
+.sim-soma i { display: block; height: 100%; background: #22bcc8; }
 .sim-mascote { position: absolute; right: 30px; bottom: 20px; width: 450px; height: 450px; transform-origin: 50% 100%; }
 .sim-mascote > * { width: 100%; height: 100%; object-fit: contain; }
 
-/* Celular: a tela rola inteira, com o mapa em cima e as listas embaixo. */
-.sim-fone { overflow-y: auto; background: #fff; }
+/* Celular: a tela rola inteira, com o mapa em cima e as entregas embaixo. */
+.sim-fone { overflow-y: auto; background: var(--folha); }
 .sim-fone .sim-quadro { position: relative; width: auto; height: auto; }
-.sim-fone .sim-mapa { position: relative; width: auto; padding: 18px 16px 20px; background: var(--noite); }
+.sim-fone .sim-mapa { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 16px; width: auto; padding: 18px 16px 20px; background: var(--mar); }
 .sim-fone .sim-mapa .sim-estado { position: relative; inset: auto; height: auto; max-width: 560px; aspect-ratio: 1010 / 1032; margin: 10px auto 0; }
-.sim-fone :is(.sim-mar, .sim-prazo, .sim-legenda) { position: static; text-align: left; }
-.sim-fone .sim-mapa { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 16px; }
+.sim-fone :is(.sim-mar, .sim-prazo, .sim-legenda, .sim-alterna) { position: static; text-align: left; }
 .sim-fone .sim-mar { display: grid; grid-template-columns: auto 1fr; align-items: end; column-gap: 12px; order: 1; }
 .sim-fone .sim-placar { margin: 0; padding: 0; font-size: 68px; }
 .sim-fone .sim-mar p { margin: 0; font-size: 16px; }
 .sim-fone .sim-total { grid-column: 1 / -1; width: 100%; height: 10px; margin: 14px 0 0; }
-.sim-fone .sim-prazo { order: 2; text-align: right; font-size: 13px; }
+.sim-fone .sim-prazo { order: 2; text-align: right; font-size: 14px; }
 .sim-fone .sim-prazo strong { margin-bottom: 2px; font-size: 28px; }
 .sim-fone .sim-estado { order: 3; grid-column: 1 / -1; }
+.sim-fone .sim-nomes { display: none; }
 .sim-fone .sim-legenda { order: 4; grid-column: 1 / -1; grid-template-columns: 18px 1fr 18px 1fr; gap: 10px 9px; margin-top: 14px; font-size: 14px; }
 .sim-fone .sim-legenda h2 { margin: 0; font-size: 16px; }
 .sim-fone .sim-legenda svg { width: 18px; height: 18px; }
 .sim-fone .sim-legenda :is(b, .sim-fraca b) { min-width: 0; font-size: 17px; }
 .sim-fone .sim-legenda .sim-fraca { font-size: 14px; }
+.sim-fone .sim-botao { min-height: 44px; padding: 0 14px; font-size: 16px; }
+.sim-fone .sim-alterna { order: 5; grid-column: 1 / -1; margin-top: 16px; text-align: center; }
 .sim-fone .sim-listas { position: static; padding: 20px 16px 28px; }
-.sim-fone .sim-tipos { gap: 14px; }
-.sim-fone .sim-tipos h3 { font-size: 14px; }
-.sim-fone .sim-tipos p { gap: 4px; font-size: 13px; }
-.sim-fone .sim-tipos p b { font-size: 28px; }
-.sim-fone .sim-barra { height: 8px; }
-.sim-fone .sim-bloco h2 { font-size: 19px; }
-.sim-fone .sim-bloco header span { font-size: 14px; }
-.sim-fone .sim-bloco header i { display: none; }
+.sim-fone .sim-bloco h2 { font-size: 20px; }
 .sim-fone .sim-bloco > p { font-size: 15px; }
-.sim-fone .sim-chegaram { margin-top: 26px; }
-.sim-fone .sim-chegaram li { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; height: 54px; font-size: 14px; }
-.sim-fone .sim-chegaram li b { grid-row: 1; grid-column: 1; font-size: 17px; }
-.sim-fone .sim-chegaram li span { grid-row: 2; grid-column: 1; }
-.sim-fone .sim-chegaram li time { grid-row: 1 / 3; grid-column: 2; }
-.sim-fone .sim-chegaram li:first-child { margin: 0 -10px; padding: 0 10px; }
-.sim-fone .sim-nomes { display: none; }
-.sim-fone .sim-aberto { margin-top: 26px; }
-.sim-fone .sim-aberto h2 { font-size: 26px; }
-.sim-fone .sim-aberto > p { margin-top: 6px; font-size: 16px; }
-.sim-fone .sim-aberto button { min-height: 44px; padding: 0 14px; font-size: 15px; }
-.sim-fone .sim-aberto ul { margin-top: 12px; }
+.sim-fone .sim-destaque { grid-template-columns: 84px minmax(0, 1fr); column-gap: 14px; height: auto; min-height: 108px; margin: 12px -6px 8px; padding: 12px; border-radius: 12px; }
+.sim-fone .sim-recorte { width: 84px; height: 80px; }
+.sim-fone .sim-recorte path { stroke-width: 3; }
+.sim-fone .sim-destaque strong { font-size: calc(var(--letra, 60px) * .42); }
+.sim-fone .sim-destaque p { gap: 6px 10px; margin-top: 4px; font-size: 16px; }
+.sim-fone .sim-destaque em { padding: 2px 9px 3px; font-size: 13px; }
+.sim-fone .sim-chegaram ul { display: block; }
+.sim-fone .sim-chegaram li { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; height: 56px; font-size: 14px; }
+.sim-fone .sim-chegaram li b { grid-area: 1 / 1; font-size: 17px; }
+.sim-fone .sim-chegaram li span { grid-area: 2 / 1; }
+.sim-fone .sim-chegaram li time { grid-area: 1 / 2 / 3; }
+.sim-fone .sim-rodape { grid-template-columns: minmax(0, 1fr); row-gap: 26px; margin-top: 12px; padding-top: 20px; }
+.sim-fone .sim-ritmo h2 { font-size: 18px; }
+.sim-fone .sim-ritmo header span { font-size: 14px; }
+.sim-fone .sim-ritmo ol { column-gap: 4px; }
+.sim-fone .sim-ritmo li { grid-template-rows: 20px 84px 22px; }
+.sim-fone .sim-ritmo b { font-size: 14px; }
+.sim-fone .sim-ritmo li span { font-size: 12px; }
+.sim-fone .sim-largo .sim-tipos { grid-auto-flow: row; }
+.sim-fone .sim-tipos h3 { font-size: 16px; }
+.sim-fone .sim-tipos p { font-size: 15px; }
+.sim-fone .sim-tipos p b { font-size: 22px; }
+.sim-fone .sim-barra { height: 9px; }
+.sim-fone .sim-faltam header p { font-size: 15px; }
+.sim-fone .sim-faltam ul { display: block; margin-top: 12px; }
+.sim-fone .sim-faltam li { padding: 9px 0; }
+.sim-fone .sim-faltam li b { font-size: 17px; }
+.sim-fone .sim-faltam li span { font-size: 14px; }
+.sim-fone .sim-faltam li :is(b, span) { white-space: normal; }
 .sim-fone .sim-aberto li { grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 10px; min-height: 58px; padding: 6px 0; font-size: 15px; }
 .sim-fone .sim-aberto li svg { width: 20px; height: 20px; }
 .sim-fone .sim-aberto li b { font-size: 17px; }
 .sim-fone .sim-aberto li time { grid-column: 2 / -1; text-align: left; font-size: 14px; }
 .sim-fone .sim-aberto li time:empty { display: none; }
-.sim-fone .sim-faltam { margin-top: 26px; }
-.sim-fone .sim-faltam ul { display: block; }
-.sim-fone .sim-faltam li { padding: 9px 0; }
-.sim-fone .sim-faltam li b, .sim-fone.sim-final .sim-faltam li b { font-size: 16px; }
-.sim-fone .sim-faltam li span, .sim-fone.sim-final .sim-faltam li span { font-size: 14px; }
-.sim-fone .sim-faltam li :is(b, span) { white-space: normal; }
 .sim-fone .sim-espera { margin: 30px auto; font-size: 18px; text-align: center; }
 
-.sim-cena .sim-fone { overflow: hidden; background: var(--noite); }
+.sim-cena .sim-fone { overflow: hidden; background: var(--mar); }
 .sim-cena .sim-fone .sim-listas { visibility: hidden; }
 .sim-fone .sim-camada { inset: 0 0 auto; }
-.sim-fone .sim-veu-listas { display: none; }
 .sim-fone .sim-recado { left: 22px; right: 22px; top: 45%; }
 .sim-fone .sim-recado h2 { gap: 8px; font-size: 17px; }
 .sim-fone .sim-recado h2 svg { width: 21px; height: 21px; }

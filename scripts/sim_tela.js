@@ -20,11 +20,11 @@ const SimTela = (() => {
     const grafias = { itapage: 'itapaje', 'deputado irapuan pinheiro': 'dep irapuan pinheiro' };
     const meses = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-    const diasFinais = 3;
-    const porPagina = 16;
+    const porPagina = 28;            // quem falta, em duas colunas
     const segundosPorPagina = 8;
-    const segundosAberto = 30;
-    const recentes = 5;
+    const segundosAberto = 30;       // município aberto; a lista de quem falta fica o dobro
+    const recentes = 9;              // uma em destaque e oito na lista
+    const diasNoGrafico = 14;
     // A leitura do servidor é a cada minuto: até 5 min é normal, 15 min é parada.
     const atrasada = 5 * 60e3;
     const parada = 15 * 60e3;
@@ -79,15 +79,23 @@ const SimTela = (() => {
         return conta;
     }
 
+    // Entregas por dia. A API nem sempre diz quando a entidade enviou: sem data em quase todas, o gráfico enganaria.
+    function ritmo(entregas, feitos, agora) {
+        const conta = new Map(), hoje = dia(agora), meioDia = Date.parse(`${hoje}T12:00-03:00`);
+        for (const { em } of entregas) conta.set(dia(em), (conta.get(dia(em)) ?? 0) + 1);
+        const dias = Array.from({ length: diasNoGrafico }, (_, i) => dia(meioDia - (diasNoGrafico - 1 - i) * 864e5)).map(data => ({ data, quantas: conta.get(data) ?? 0 }));
+        return feitos && entregas.length >= feitos * .9 ? { dias, hoje: conta.get(hoje) ?? 0, maior: Math.max(1, ...dias.map(d => d.quantas)) } : null;
+    }
+
     // A remessa de um mês vence no mês seguinte.
     function prazo({ ano, mes }, diaDoPrazo, agora) {
         const [a, m] = mes === 12 ? [ano + 1, 1] : [ano, mes + 1];
         const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
         const data = `${a}-${dois(m)}-${dois(Math.min(diaDoPrazo, ultimo))}`;
         const dias = entre(dia(agora), data);
-        if (dias < 0) return { dias, final: true, titulo: 'Encerrado', detalhe: `o prazo era ${curta(data)}` };
-        if (dias === 0) return { dias, final: true, titulo: 'Hoje', detalhe: `é o último dia, ${curta(data)}` };
-        return { dias, final: dias <= diasFinais, titulo: dias === 1 ? '1 dia' : `${dias} dias`, detalhe: `até o prazo, ${curta(data)}` };
+        if (dias < 0) return { dias, titulo: 'Encerrado', detalhe: `o prazo era ${curta(data)}` };
+        if (dias === 0) return { dias, titulo: 'Hoje', detalhe: `é o último dia, ${curta(data)}` };
+        return { dias, titulo: dias === 1 ? '1 dia' : `${dias} dias`, detalhe: `até o prazo, ${curta(data)}` };
     }
 
     function quando(instante, temHora, agora) {
@@ -157,14 +165,14 @@ const SimTela = (() => {
             return estado;
         }
 
-        function ultimas(agora = Date.now(), quantas = recentes) {
+        function ultimas(agora = Date.now()) {
             const inicio = atual && automatica ? Date.parse(`${dia(agora).slice(0, 8)}01T00:00-03:00`) : Infinity;
             const vistas = new Set(), todas = [
                 ...avisos.filter(a => a.em >= inicio).map(a => ({ ...a, temHora: true, nome: a.codigo ? nomeDe(a.codigo) : a.municipio })),
                 ...(atual?.entregas ?? []).map(([c, tipo, s, temHora]) => ({ codigo: c, tipo, em: s * 1000, temHora: Boolean(temHora), nome: nomeDe(c) })),
             ];
             return todas.filter(({ nome, tipo }) => !vistas.has(nome + tipo) && vistas.add(nome + tipo))
-                .sort((a, b) => b.em - a.em).slice(0, quantas);
+                .sort((a, b) => b.em - a.em);
         }
 
         function pendentes(estado) {
@@ -184,29 +192,28 @@ const SimTela = (() => {
 
     // ---------- tela ----------
     const largura = 1920, altura = 1032, ladoDoMapa = 1010, escala = .945, dx = 14, dy = 62;
-    let quantas = 0;
 
-    const amostra = (classe, meio) => `<svg viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="6" class="sim-${classe}"${classe === 'm' ? ` fill="url(#${meio})"` : ''}/></svg>`;
+    const amostra = classe => `<svg viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="6" class="sim-${classe}"/></svg>`;
 
     // Uma tela completa dentro de `lugar`. O painel usa uma; o alerta monta a dele por cima, em qualquer painel.
     function criaTela(lugar, dados, mapa) {
-        const id = `sim-meio-${++quantas}`;
         const raiz = document.createElement('div');
         raiz.className = 'sim-tela';
         raiz.innerHTML = `<div class="sim-quadro">
             <section class="sim-mapa">
                 <svg class="sim-estado" viewBox="0 0 ${ladoDoMapa} ${altura}" role="img" aria-label="Mapa do Ceará com a situação de cada município">
-                    <defs>${['', '-final'].map(fim => `<pattern id="${id}${fim}" patternUnits="userSpaceOnUse" width="12" height="12" patternTransform="rotate(45)"><rect width="12" height="12" class="sim-listra-fundo${fim}"/><rect width="6" height="12" class="sim-listra"/></pattern>`).join('')}</defs>
                     <g transform="translate(${dx} ${dy}) scale(${escala})">
                         <g class="sim-contorno">${[...mapa.formas.values()].map(({ d }) => `<path d="${d}"/>`).join('')}</g>
                         ${[...mapa.formas].map(([c, { d }]) => `<path class="sim-x" data-codigo="${c}" d="${d}"/>`).join('')}
+                        <path class="sim-borda"/>
                         <g class="sim-nomes">${mapa.rotulos.map(([c, [x, y, letra, linhas]]) => `<text data-nome="${c}" x="${x}" y="${y}" font-size="${letra}">${linhas.map((texto, i) => `<tspan x="${x}" dy="${((i ? 1.06 : .36 - .53 * (linhas.length - 1)) * letra).toFixed(1)}">${escapa(texto)}</tspan>`).join('')}</text>`).join('')}</g>
                     </g>
-                    <g class="sim-aviso"></g>
+                    <text class="sim-aviso"></text>
                 </svg>
                 <div class="sim-mar"><strong class="sim-placar"></strong><p></p><div class="sim-total"><i></i></div></div>
                 <div class="sim-prazo"></div>
                 <div class="sim-legenda"></div>
+                <button type="button" class="sim-botao sim-alterna" data-faltam></button>
             </section>
             <section class="sim-listas"></section>
             <div class="sim-dica" hidden></div>
@@ -215,7 +222,7 @@ const SimTela = (() => {
         const um = seletor => raiz.querySelector(seletor);
         const quadro = um('.sim-quadro'), formas = new Map([...raiz.querySelectorAll('[data-codigo]')].map(el => [el.dataset.codigo, el]));
         const nomes = new Map([...raiz.querySelectorAll('[data-nome]')].map(el => [el.dataset.nome, el]));
-        let pagina = 0, paginas = 1, u = 1, W = largura, H = altura, aberto = '';
+        let pagina = 0, paginas = 1, u = 1, W = largura, H = altura, aberto = '', faltando = false;
 
         // A tela é desenhada em 1920 × 1032 e ampliada ou reduzida para a TV; o que sobra vai para as listas.
         // No celular ela vira uma página que rola; o alerta, que não rola, só muda de formato com o aparelho em pé.
@@ -229,12 +236,11 @@ const SimTela = (() => {
         }
 
         function desenhaAviso(ultima) {
-            const aviso = um('.sim-aviso'), forma = mapa.formas.get(ultima?.codigo);
-            aviso.replaceChildren();
+            const nome = um('.sim-aviso'), borda = um('.sim-borda'), forma = mapa.formas.get(ultima?.codigo);
+            nome.textContent = forma?.nome ?? ''; borda.setAttribute('d', forma?.d ?? '');
             for (const el of nomes.values()) el.classList.remove('sim-dobrado');
             if (!forma) return;
-            aviso.innerHTML = `<path d="${forma.d}" transform="translate(${dx} ${dy}) scale(${escala})"/><text>${escapa(forma.nome)}</text>`;
-            const c = aviso.firstChild.getBBox(), nome = aviso.lastChild, w = nome.getComputedTextLength();
+            const c = borda.getBBox(), w = nome.getComputedTextLength();
             const meio = (c.x + c.width / 2) * escala + dx, abaixo = (c.y + c.height / 2) * escala + dy > 470;
             nome.setAttribute('x', Math.min(Math.max(meio - w / 2, 12), ladoDoMapa - 12 - w));
             nome.setAttribute('y', abaixo ? (c.y + c.height) * escala + dy + 28 : c.y * escala + dy - 12);
@@ -249,58 +255,83 @@ const SimTela = (() => {
 
         function desenhar({ municipios, ultimas, agora = Date.now() }) {
             const conta = resumo(municipios), limite = dados.prazo(agora);
-            const final = Boolean(limite?.final && conta.faltam);
-            raiz.classList.toggle('sim-final', final);
+            if (!municipios.has(aberto)) aberto = '';
+            const pede = faltando && conta.faltam > 0;
+            raiz.classList.toggle('sim-pede', pede);
             raiz.classList.toggle('sim-vazia', !conta.total);
             for (const [codigo, el] of formas) {
                 const s = situacao(municipios.get(codigo));
                 el.setAttribute('class', `sim-${s}`);
-                if (s === 'm') el.setAttribute('fill', `url(#${id}${final ? '-final' : ''})`); else el.removeAttribute('fill');
                 nomes.get(codigo)?.setAttribute('class', `sim-nome-${s}`);
             }
-            if (!municipios.has(aberto)) aberto = '';
-            desenhaAviso(aberto ? { codigo: aberto } : ultimas[0]);
+            desenhaAviso(aberto ? { codigo: aberto } : pede ? null : ultimas[0]);
             if (!conta.total) {
                 um('.sim-listas').innerHTML = '<p class="sim-espera">Buscando as entregas no SIM…</p>';
                 return;
             }
-            const meio = `${id}${final ? '-final' : ''}`, por = n => `${(100 * n).toFixed(2)}%`;
-            um('.sim-placar').textContent = final ? conta.faltam : conta.feitos;
-            um('.sim-mar p').innerHTML = `de ${conta.total} entidades<br>${final ? 'ainda faltam' : 'já enviaram'}`;
+            um('.sim-placar').textContent = pede ? conta.faltam : conta.feitos;
+            um('.sim-mar p').innerHTML = `de ${conta.total} entidades<br>${pede ? 'ainda faltam' : 'já enviaram'}`;
             um('.sim-total i').style.width = por(conta.feitos / conta.total);
-            um('.sim-prazo').innerHTML = `<strong>${limite.titulo}</strong>${limite.detalhe}`;
+            um('.sim-prazo').innerHTML = `<strong${limite.dias < 0 ? ' class="sim-fim"' : ''}>${limite.titulo}</strong>${limite.detalhe}`;
             um('.sim-legenda').innerHTML = `<h2>${municipios.size} municípios</h2>`
                 + [['c', conta.c === 1 ? 'completo' : 'completos'], ['m', 'em parte'], ['n', 'sem envio']]
-                    .map(([classe, rotulo]) => `${amostra(classe, meio)}<div><b>${conta[classe]}</b> ${rotulo}</div>`).join('')
+                    .map(([classe, rotulo]) => `${amostra(classe)}<div><b>${conta[classe]}</b> ${rotulo}</div>`).join('')
                 + `${amostra('x')}<div class="sim-fraca"><b>${mapa.formas.size - [...municipios.keys()].filter(c => mapa.formas.has(c)).length}</b> não acompanhados</div>`;
-
-            const existentes = Object.keys(tipos).filter(t => conta.tipos[t]);
-            const porTipo = `<div class="sim-tipos" style="--tipos:${existentes.length}">${existentes.map(t => {
-                const { total, feitos } = conta.tipos[t];
-                return `<div><h3>${tipos[t].varios}</h3><p><b>${feitos}</b>de ${total}</p><div class="sim-barra"><i style="width:${por(feitos / total)}"></i></div></div>`;
-            }).join('')}</div>`;
-            const chegaram = `<div class="sim-bloco sim-chegaram"><header><h2>Últimas entregas</h2></header>${ultimas.length
-                ? `<ul>${ultimas.map(e => `<li data-codigo="${e.codigo}"><b>${escapa(e.nome)}</b><span>${tipos[e.tipo].um}</span><time>${quando(e.em, e.temHora, agora)}</time></li>`).join('')}</ul>`
-                : '<p>As próximas entregas aparecem aqui assim que o robô avisar.</p>'}</div>`;
-            const pendentes = dados.pendentes(municipios);
-            paginas = Math.max(1, Math.ceil(pendentes.length / porPagina)); pagina %= paginas;
-            const visiveis = raiz.classList.contains('sim-fone') ? pendentes : pendentes.slice(pagina * porPagina, (pagina + 1) * porPagina);
-            const linhas = Math.min(porPagina / 2, Math.ceil(pendentes.length / 2));
-            const faltam = `<div class="sim-bloco sim-faltam"><header><h2>Quem ainda não enviou</h2>${conta.faltam
-                ? `<span>${conta.faltam === 1 ? '1 entidade' : `${conta.faltam} entidades`}${paginas > 1 ? `<i>, página ${pagina + 1} de ${paginas}</i>` : ''}</span>` : ''}</header>${conta.faltam
-                ? `<ul style="--linhas:${linhas}">${visiveis.map(p => `<li data-codigo="${p.codigo}">${amostra(p.situacao, meio)}<div><b>${escapa(p.nome)}</b><span>${p.faltam}</span></div></li>`).join('')}</ul>`
-                : `<p class="sim-tudo">Todas as ${conta.total} entidades já enviaram.</p>`}</div>`;
-            um('.sim-listas').innerHTML = porTipo + (aberto ? desenhaAberto(municipios.get(aberto), agora) : final ? faltam + chegaram : chegaram + faltam);
+            const botao = um('.sim-alterna');
+            botao.hidden = !conta.faltam;
+            botao.textContent = pede ? 'Voltar às entregas' : 'Ver quem falta';
+            um('.sim-listas').innerHTML = pede && !aberto ? desenhaFaltam(municipios, conta)
+                : (aberto ? desenhaAberto(municipios.get(aberto), ultimas, agora) : desenhaEntregas(municipios, ultimas.slice(0, recentes), agora)) + desenhaRodape(conta, ultimas, agora);
         }
 
-        // O município em que alguém clicou ocupa o lugar das listas, com o que cada entidade dele já fez.
-        function desenhaAberto(itens, agora) {
-            const datadas = dados.ultimas(agora, Infinity).filter(e => e.codigo === aberto);
-            return `<div class="sim-bloco sim-aberto"><header><h2>${escapa(dados.nomeDe(aberto))}</h2><button type="button" data-fechar>Voltar às listas</button></header>
-                <p>${andamento(itens)}</p><ul>${itens.map(({ tipo, ok }) => {
+        const por = n => `${(100 * n).toFixed(2)}%`;
+
+        // O contorno do município ao lado do nome, como a peça que o alerta recorta do mapa.
+        function destaque(codigo, nome, detalhe, cor, clicavel) {
+            const b = formas.get(codigo)?.getBBox(), folga = b && Math.max(b.width, b.height) * .07;
+            const recorte = b ? `<svg class="sim-recorte" viewBox="${b.x - folga} ${b.y - folga} ${b.width + 2 * folga} ${b.height + 2 * folga}" aria-hidden="true"><path class="sim-${cor}" d="${mapa.formas.get(codigo).d}"/></svg>` : '';
+            return `<div class="sim-destaque"${clicavel ? ` data-codigo="${codigo}"` : ''}>${recorte}<div><strong style="--letra:${Math.max(40, Math.min(66, Math.floor(1000 / nome.length)))}px">${escapa(nome)}</strong><p>${detalhe}</p></div></div>`;
+        }
+
+        function desenhaEntregas(municipios, ultimas, agora) {
+            const [nova, ...outras] = ultimas, titulo = '<div class="sim-bloco sim-chegaram"><h2>Últimas entregas</h2>';
+            if (!nova) return `${titulo}<p>As entregas aparecem aqui assim que o robô avisar.</p></div>`;
+            const itens = municipios.get(nova.codigo), completo = itens?.length > 1 && situacao(itens) === 'c';
+            return `${titulo}${destaque(nova.codigo, nova.nome, `${tipos[nova.tipo].um}, ${quando(nova.em, nova.temHora, agora).replace(', ', ' às ')}${completo ? '<em>Município completo</em>' : ''}`, completo || itens?.length === 1 ? 'c' : 'm', true)}
+                <ul>${outras.map(e => `<li data-codigo="${e.codigo}"><b>${escapa(e.nome)}</b><span>${tipos[e.tipo].um}</span><time>${quando(e.em, e.temHora, agora)}</time></li>`).join('')}</ul></div>`;
+        }
+
+        // Embaixo, o ritmo das entregas e o andamento por tipo de entidade.
+        function desenhaRodape(conta, ultimas, agora) {
+            const andar = ritmo(ultimas, conta.feitos, agora), existentes = Object.keys(tipos).filter(tipo => conta.tipos[tipo]);
+            return `<div class="sim-rodape${andar ? '' : ' sim-largo'}">${andar ? `<div class="sim-ritmo">
+                <header><h2>${andar.hoje ? `${andar.hoje} ${andar.hoje === 1 ? 'entrega' : 'entregas'} hoje` : 'Nenhuma entrega registrada hoje'}</h2><span>Por dia, desde ${curta(andar.dias[0].data)}</span></header>
+                <ol>${andar.dias.map(({ data, quantas }, i) => `<li><b>${quantas || ''}</b><div class="sim-coluna"><i style="height:${por(quantas / andar.maior)}"></i></div><span>${i === andar.dias.length - 1 ? 'hoje' : data.slice(8)}</span></li>`).join('')}</ol></div>` : ''}
+                <div class="sim-tipos">${existentes.map(tipo => {
+                    const { total, feitos } = conta.tipos[tipo];
+                    return `<div><h3>${tipos[tipo].varios}</h3><p><b>${feitos}</b>de ${total}</p><div class="sim-barra"><i style="width:${por(feitos / total)}"></i></div></div>`;
+                }).join('')}</div></div>`;
+        }
+
+        // Só aparece quando alguém pede, pelo botão.
+        function desenhaFaltam(municipios, conta) {
+            const pendentes = dados.pendentes(municipios), fone = raiz.classList.contains('sim-fone');
+            paginas = Math.max(1, Math.ceil(pendentes.length / porPagina)); pagina = (pagina + paginas) % paginas;
+            const visiveis = fone ? pendentes : pendentes.slice(pagina * porPagina, (pagina + 1) * porPagina);
+            const linhas = Math.min(porPagina / 2, Math.ceil(pendentes.length / 2));
+            return `<div class="sim-bloco sim-faltam"><header><div><h2>Quem ainda não enviou</h2>
+                    <p>${conta.faltam === 1 ? '1 entidade' : `${conta.faltam} entidades`} em ${pendentes.length === 1 ? '1 município' : `${pendentes.length} municípios`}</p></div>${paginas > 1 && !fone
+                ? `<div class="sim-paginas"><button type="button" class="sim-botao" data-pagina="-1" aria-label="Página anterior">‹</button><span>${pagina + 1} de ${paginas}</span><button type="button" class="sim-botao" data-pagina="1" aria-label="Próxima página">›</button></div>` : ''}</header>
+                <ul style="--linhas:${linhas}">${visiveis.map(p => `<li data-codigo="${p.codigo}">${amostra(p.situacao)}<div><b>${escapa(p.nome)}</b><span>${p.faltam}</span></div></li>`).join('')}</ul></div>`;
+        }
+
+        // O município em que alguém clicou ocupa o lugar das entregas, com o que cada entidade dele já fez.
+        function desenhaAberto(itens, ultimas, agora) {
+            const datadas = ultimas.filter(e => e.codigo === aberto);
+            return `<div class="sim-bloco sim-aberto">${destaque(aberto, dados.nomeDe(aberto), andamento(itens), situacao(itens))}<ul>${itens.map(({ tipo, ok }) => {
                     const envio = ok && itens.filter(item => item.tipo === tipo).length === 1 && datadas.find(e => e.tipo === tipo);
                     return `<li class="${ok ? 'sim-feito' : ''}">${amostra(ok ? 'c' : 'n')}<b>${tipos[tipo].um}</b><span>${ok ? 'Enviou' : 'Ainda não enviou'}</span><time>${envio ? quando(envio.em, envio.temHora, agora) : ''}</time></li>`;
-                }).join('')}</ul></div>`;
+                }).join('')}</ul><button type="button" class="sim-botao" data-fechar>Voltar</button></div>`;
         }
 
         // Nome e andamento junto do mouse; serve também para quem é pequeno demais para ter o nome no mapa.
@@ -317,8 +348,8 @@ const SimTela = (() => {
         return {
             raiz, um, medir, desenhar, dica,
             get aberto() { return aberto; }, set aberto(codigo) { aberto = codigo; },
-            passar() { pagina += 1; return paginas > 1; },
-            get pagina() { return pagina; }, set pagina(n) { pagina = n; },
+            get faltando() { return faltando; }, set faltando(sim) { faltando = sim; if (sim) pagina = 0; },
+            passar(passo = 1) { pagina += passo; return paginas > 1; },
             get medida() { return { u, W, H, fone: raiz.classList.contains('sim-fone') }; },
         };
     }
@@ -335,13 +366,13 @@ const SimTela = (() => {
 
     /* O município é recortado do mapa, cresce na tela com o nome e volta para o lugar já com a cor nova.
        `quadro(t)` desenha qualquer instante, então a cena é a mesma na TV, na prévia e nos testes. */
-    function criaCena(palco, dados, mapa, { aviso, segundos = 8, cobre = false, parado = false, pagina = 0, mascote, agora = Date.now() }) {
+    function criaCena(palco, dados, mapa, { aviso, segundos = 8, cobre = false, parado = false, mascote, agora = Date.now() }) {
         const raiz = document.createElement('div');
         raiz.className = 'sim-cena';
         palco.appendChild(raiz);
         const tela = criaTela(raiz, dados, mapa);
         tela.um('.sim-mapa').ariaHidden = tela.um('.sim-listas').ariaHidden = 'true';
-        tela.pagina = pagina; tela.medir(false);
+        tela.medir(false);
         const { u, W, H, fone } = tela.medida;
         cobre ||= fone;                                      // no celular a tela de baixo pode estar rolada
 
@@ -349,8 +380,7 @@ const SimTela = (() => {
         const entregue = antes.get(aviso.codigo)?.findLast(item => item.tipo === aviso.tipo && item.ok);
         if (entregue) entregue.ok = false;
         const conta = resumo(depois), comDados = conta.total > 0;
-        const ultimas = dados.ultimas(agora), semEsta = dados.ultimas(agora, recentes + 1)
-            .filter(e => !(e.codigo === aviso.codigo && e.tipo === aviso.tipo)).slice(0, recentes);
+        const ultimas = dados.ultimas(agora), semEsta = ultimas.filter(e => !(e.codigo === aviso.codigo && e.tipo === aviso.tipo));
         const estados = [{ municipios: antes, ultimas: semEsta, agora }, { municipios: depois, ultimas, agora }];
         const forma = mapa.formas.get(aviso.codigo), nome = forma?.nome ?? aviso.municipio;
         const faltam = (depois.get(aviso.codigo) ?? []).filter(item => !item.ok).map(item => tipos[item.tipo].falta);
@@ -359,7 +389,7 @@ const SimTela = (() => {
 
         const camada = document.createElement('div');
         camada.className = 'sim-camada';
-        camada.innerHTML = `<div class="sim-veu sim-veu-mapa"></div><div class="sim-veu sim-veu-listas"></div>
+        camada.innerHTML = `<div class="sim-veu"></div>
             ${forma ? `<svg class="sim-voo" aria-hidden="true"><path class="sim-furo" d="${forma.d}"/><path class="sim-sombra" d="${forma.d}"/><path class="sim-peca" d="${forma.d}" pathLength="100"/></svg>` : ''}
             <div class="sim-recado" role="alert">
                 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M7 12.4l3.3 3.3L17 9"/></svg>Última entrega confirmada</h2>
@@ -396,7 +426,7 @@ const SimTela = (() => {
         const total = Math.max(entrada + saida + 1, segundos) + (cobre ? 2 * abertura : 0);
         const fecha = total - saida - (cobre ? abertura : 0);
         const partes = [...camada.querySelectorAll('.sim-recado > *')];
-        const some = ['.sim-mar', '.sim-prazo', '.sim-legenda'].map(tela.um);
+        const some = ['.sim-mar', '.sim-prazo', '.sim-legenda', '.sim-alterna'].map(tela.um), listas = tela.um('.sim-listas');
         const chegou = entregue && ultimas[0]?.codigo === aviso.codigo && ultimas[0].tipo === aviso.tipo;
         let fase = 0;
 
@@ -409,8 +439,8 @@ const SimTela = (() => {
 
             const corta = vai(faixa(e, 0, .75)), ergue = vai(faixa(e, .5, .8)), voa = faixa(e, .8, 1.95), volta = comDados && forma ? vai(faixa(s, .1, 1.15)) : 0;
             const ida = voa < 1 ? sai(voa) * (1 + .05 * Math.sin(Math.PI * voa)) : 1, x = ida * (1 - volta);
-            no('.sim-veu-mapa').style.opacity = Math.max(.5 * corta, .84 * vai(faixa(e, .8, 1.45))) * (1 - (comDados ? vai(faixa(s, .5, 1.2)) : 0));
-            no('.sim-veu-listas').style.opacity = comDados ? vai(faixa(e, .7, 1.3)) * (1 - vai(faixa(s, .4, 1.1))) : 1;
+            no('.sim-veu').style.opacity = Math.max(.5 * corta, .93 * vai(faixa(e, .8, 1.45))) * (1 - (comDados ? vai(faixa(s, .5, 1.2)) : 0));
+            listas.style.opacity = 1 - vai(faixa(e, .7, 1.2)) + (comDados ? vai(faixa(s, .6, 1.2)) : 0);
             const visivel = lim(1 - vai(faixa(e, .7, 1.1)) + (comDados ? vai(faixa(s, .7, 1.2)) : 0));
             for (const el of some) el.style.opacity = visivel;
             tela.um('.sim-aviso').style.opacity = lim(1 - corta + (comDados ? faixa(s, 1.15, 1.3) : 0));
@@ -451,8 +481,8 @@ const SimTela = (() => {
             boneco.style.transform = `translateY(${(1 - pulo) * 128 + fora * 20}%) rotate(${(1 - pulo) * -14}deg)`;
             if (m > 0 && figura?.paused) figura.play?.().catch(() => {});
 
-            // De volta à tela, a entrega entra no topo da lista.
-            const linha = fase === 1 && chegou && tela.um('.sim-chegaram li');
+            // De volta à tela, a entrega ocupa o destaque.
+            const linha = fase === 1 && chegou && tela.um('.sim-destaque');
             if (linha) { const p = parado ? 1 : sai(faixa(s, .95, 1.6)); linha.style.opacity = p; linha.style.transform = `translateX(${(1 - p) * 60}px)`; }
         }
 
@@ -470,21 +500,29 @@ const SimTela = (() => {
         const estado = () => { const agora = Date.now(); return { municipios: dados.municipios(), ultimas: dados.ultimas(agora), agora }; };
         const desenhar = () => tela?.desenhar(estado());
 
-        // Clique em um município, no mapa ou nas listas. Sem ninguém por perto, a tela volta sozinha ao normal.
-        function abrir(codigo) {
+        // Clique em um município, ou no botão de quem falta. Na TV, a tela volta sozinha às entregas; no celular, quando a pessoa quiser.
+        function mostra({ aberto = '', faltando = false } = {}) {
             clearTimeout(volta);
-            if (!tela || (!codigo && !tela.aberto)) return;
-            tela.aberto = codigo; desenhar();
-            if (!tela.aberto) return;
-            volta = setTimeout(abrir, segundosAberto * 1000, '');
-            if (tela.medida.fone) tela.um('.sim-aberto').scrollIntoView({ block: 'center', behavior: reduzido.matches ? 'auto' : 'smooth' });
+            if (!tela || (!aberto && !faltando && !tela.aberto && !tela.faltando)) return;
+            if (faltando !== tela.faltando) tela.faltando = faltando;
+            tela.aberto = aberto; desenhar();
+            if (!tela.aberto && !faltando) return;           // quem não é acompanhado não abre
+            if (tela.medida.fone) tela.um('.sim-listas').scrollIntoView({ block: 'start', behavior: reduzido.matches ? 'auto' : 'smooth' });
+            else volta = setTimeout(mostra, segundosAberto * (tela.aberto ? 1 : 2) * 1000);
+        }
+        // As páginas de quem falta passam sozinhas.
+        function virar() {
+            clearInterval(viraPagina);
+            viraPagina = setInterval(() => { if (!cena && tela.faltando && !tela.aberto && tela.passar()) desenhar(); }, segundosPorPagina * 1000);
         }
         function ouvir(raiz) {
             raiz.addEventListener('click', ({ target }) => {
-                const codigo = target.closest('[data-codigo]')?.dataset.codigo;
+                const codigo = target.closest('[data-codigo]')?.dataset.codigo, passo = target.closest('[data-pagina]')?.dataset.pagina, { aberto, faltando } = tela;
                 tela.dica('');
-                if (codigo) abrir(codigo === tela.aberto ? '' : codigo);
-                else if (target.closest('[data-fechar], .sim-mapa')) abrir('');
+                if (passo) { tela.passar(+passo); mostra({ faltando }); virar(); tela.um(`[data-pagina="${passo}"]`)?.focus({ preventScroll: true }); }
+                else if (target.closest('[data-faltam]')) mostra({ faltando: !faltando });
+                else if (codigo) mostra({ aberto: codigo === aberto ? '' : codigo, faltando });
+                else if (target.closest('[data-fechar], .sim-mapa')) mostra({ faltando: faltando && Boolean(aberto) });
             });
             raiz.addEventListener('pointermove', ({ target, pointerType, clientX, clientY }) => {
                 const codigo = pointerType === 'mouse' && target.closest('.sim-estado [data-codigo]')?.dataset.codigo;
@@ -520,8 +558,8 @@ const SimTela = (() => {
             dados, buscarMascote,
             get temDados() { return Boolean(dados.retrato); },
             get emCena() { return Boolean(cena); },
-            // Com um alerta ou um município aberto, o rodízio dos painéis espera.
-            get ocupada() { return Boolean(cena || tela?.aberto); },
+            // Com um alerta, um município ou a lista de quem falta na tela, o rodízio dos painéis espera.
+            get ocupada() { return Boolean(cena || tela?.aberto || tela?.faltando); },
             montar(lugar) {
                 if (tela) return;
                 tela = criaTela(lugar, dados, mapa); ouvir(tela.raiz);
@@ -532,20 +570,18 @@ const SimTela = (() => {
             receber(retrato) { const mudou = dados.receber(retrato); if (mudou) desenhar(); return mudou; },
             avisar(entrega) { const aviso = dados.avisar(entrega); if (!cena) desenhar(); return aviso; },
             desenhar,
-            // Na tela: as páginas de quem falta andam sozinhas. Fora dela, param onde estavam.
             mostrar(visivel) {
-                clearInterval(viraPagina); viraPagina = null;
-                if (!visivel) abrir('');
+                clearInterval(viraPagina);
+                if (!visivel) mostra();
                 if (!visivel || !tela) return;
-                desenhar();
-                viraPagina = setInterval(() => { if (!cena && !tela.aberto && tela.passar()) desenhar(); }, segundosPorPagina * 1000);
+                desenhar(); virar();
             },
             frescor: agora => dados.retrato ? frescor(dados.retrato.lido * 1000, agora) : { nivel: 'loading', texto: 'Buscando as entregas' },
             // Mostra o alerta sobre `palco` e avisa quando termina. `cobre`: outro painel está na tela.
             alertar(palco, entrega, { segundos, cobre, aoTerminar }) {
-                abrir(''); tela?.dica('');
+                mostra(); tela?.dica('');
                 const aviso = { ...dados.avisar(entrega), orgao: entrega.orgao };
-                const nova = criaCena(palco, dados, mapa, { aviso, segundos, cobre: cobre || !dados.retrato || tela?.medida.fone, parado: reduzido.matches, pagina: tela?.pagina ?? 0, mascote });
+                const nova = criaCena(palco, dados, mapa, { aviso, segundos, cobre: cobre || !dados.retrato || tela?.medida.fone, parado: reduzido.matches, mascote });
                 cena = nova; desenhar();
                 const inicio = performance.now();
                 let quadros = 0;
@@ -568,7 +604,7 @@ const SimTela = (() => {
         };
     }
 
-    return { criar, criaDados, criaTela, criaCena, abreMapa, tipoDe, entidades, situacao, andamento, resumo, prazo, quando, frescor };
+    return { criar, criaDados, criaTela, criaCena, abreMapa, tipoDe, entidades, situacao, andamento, resumo, ritmo, prazo, quando, frescor };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SimTela;

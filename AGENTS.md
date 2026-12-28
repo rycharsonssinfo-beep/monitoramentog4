@@ -27,6 +27,9 @@ Estas instruções orientam agentes de programação (incluindo Codex) que atuam
 - Opção nova que vale para todos os perfis entra em `SHARED_SETTINGS` (`config_settings.py`), senão se perde quando o servidor reinicia.
 - Imagem nova vai em `scripts/assets`, em WebP, por `_imagem_data_uri`. Não colar base64 no `main.py`.
 - Módulo do projeto importado pelo `main.py` entra na lista de `_atualizar_modulos_v3591`. Publicar troca os arquivos sem reiniciar o servidor, e o módulo antigo pode seguir na memória (derrubou a abertura da 3.59.0).
+- Pasta importada pelo `main.py` tem `__init__.py` e entra na mesma lista. Sem ele, o Streamlit vigia a pasta inteira, e cada arquivo trocado na publicação recarrega todas as telas.
+- Antes de publicar, testar a troca dos arquivos com uma TV aberta e alguém entrando logo depois, e não só a abertura do zero.
+- Mudança em `.streamlit/config.toml` com telas abertas pode travar o servidor de vez (Streamlit 1.69: a releitura da configuração e a do `main.py` esperam uma pela outra). Publicar sozinha, fora do expediente, com **Reboot app** logo depois.
 - `requirements.txt` fixa o Streamlit. Só mudar a versão depois de testar a tela da TV nela.
 
 ## Supabase: segurança e rastreabilidade
@@ -53,6 +56,6 @@ O GitHub Actions (`.github/workflows/testes.yml`) roda estas verificações e os
 - Validar que `main.py` e os módulos em `scripts/` permaneçam sincronizados.
 - Descrever o que foi testado e o que ainda exige verificação visual no navegador/produção.
 
-O repositório é privado desde 23/12/2026. O Streamlit Cloud o lê pela autorização da conta (**Settings > Linked accounts > Source control**). Se um merge não aparecer no painel em alguns minutos, conferir primeiro essa autorização e só depois usar **Reboot app**: sem ela, o reinício não consegue baixar o código e o painel pode sair do ar. Em repositório privado, o GitHub não bloqueia chaves enviadas por engano: conferir o diff antes de cada push.
+O repositório voltou a ser público em 24/12/2026: enquanto esteve privado, o Streamlit Cloud não baixou as atualizações. Se um merge não aparecer no painel em alguns minutos (a versão está no nome da aba), usar **Reboot app**. Conferir o diff antes de cada push: nenhuma chave pode ir para o repositório.
 
 **Documento de transição:** `docs/CODEX_CONTINUIDADE.md`.
