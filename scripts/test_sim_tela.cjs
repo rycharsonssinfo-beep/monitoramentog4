@@ -62,11 +62,21 @@ const pelaBase = cria();
 pelaBase.avisar(aviso);
 assert.equal(Sim.resumo(pelaBase.municipios()).feitos, 5);
 
-const limite = (iso, r = retrato) => { const { dias, final, titulo } = Sim.prazo(r, 30, Date.parse(iso)); return [dias, final, titulo]; };
-assert.deepEqual(limite('2026-12-24T10:40:00-03:00'), [6, false, '6 dias']);
-assert.deepEqual(limite('2026-12-27T23:59:00-03:00'), [3, true, '3 dias']);
-assert.deepEqual(limite('2026-12-30T08:00:00-03:00'), [0, true, 'Hoje']);
-assert.deepEqual(limite('2026-12-31T08:00:00-03:00'), [-1, true, 'Encerrado']);
+// Entregas por dia: 14 dias, terminando hoje, no fuso do Ceará. Sem data em quase todas, não há gráfico.
+const entrega = iso => ({ em: Date.parse(iso) });
+const datadas = ['2026-12-24T00:10:00-03:00', '2026-12-23T23:50:00-03:00', '2026-12-23T08:00:00-03:00', '2026-12-08T08:00:00-03:00'].map(entrega);
+const andar = Sim.ritmo(datadas, 4, agora);
+assert.deepEqual([andar.dias.length, andar.dias[0].data, andar.dias.at(-1).data], [14, '2026-12-11', '2026-12-24']);
+assert.deepEqual(andar.dias.slice(-2).map(d => d.quantas), [2, 1]);
+assert.deepEqual([andar.hoje, andar.maior], [1, 2]);
+assert.equal(Sim.ritmo(datadas, 5, agora), null, 'só 80% das entregas têm data');
+assert.equal(Sim.ritmo([], 0, agora), null);
+
+const limite = (iso, r = retrato) => { const { dias, titulo } = Sim.prazo(r, 30, Date.parse(iso)); return [dias, titulo]; };
+assert.deepEqual(limite('2026-12-24T10:40:00-03:00'), [6, '6 dias']);
+assert.deepEqual(limite('2026-12-29T23:59:00-03:00'), [1, '1 dia']);
+assert.deepEqual(limite('2026-12-30T08:00:00-03:00'), [0, 'Hoje']);
+assert.deepEqual(limite('2026-12-31T08:00:00-03:00'), [-1, 'Encerrado']);
 assert.equal(Sim.prazo({ ano: 2027, mes: 1 }, 30, agora).detalhe, 'até o prazo, 28/02');
 
 assert.equal(Sim.quando(Date.parse('2026-12-23T16:23:00-03:00'), true, agora), 'ontem, 16:23');

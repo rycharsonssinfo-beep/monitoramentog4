@@ -14,7 +14,14 @@ Tela própria das entregas do SIM (v3.60.0, 24/12/2026), no lugar da página da 
 - A leitura chega à TV por um fragmento do Streamlit a cada 15 s, que fica fora do iframe da TV e só envia uma mensagem a ela. A tela cheia, a pausa e a rotação não são afetadas.
 - Uma entrega avisada pelo robô conta na hora. Se a Consulta TCE não a confirmar em 10 minutos, vale a leitura.
 - O nome do município vem do código do IBGE, porque a API às vezes traz o nome errado.
-- Prazo: dia 30 do mês seguinte (`SIM_DIA_DO_PRAZO`, Constituição do Ceará, art. 42). Nos três últimos dias, o que falta fica amarelo e vai para o topo.
+- Prazo: dia 30 do mês seguinte (`SIM_DIA_DO_PRAZO`, Constituição do Ceará, art. 42). A tela não muda de cor nem de ordem perto do prazo (pedido do usuário, 28/12/2026).
+
+## O que a tela mostra
+
+- **Mapa** sobre fundo branco, cor que nenhum município usa. Quatro tons: completo, em parte, sem envio e não acompanhado. Eles se distinguem também para quem é daltônico (diferença mínima entre vizinhos: 11 em OKLab, nas três simulações); ao trocar um, conferir todos.
+- **Últimas entregas:** a mais nova em destaque, com o recorte do município, e as oito anteriores.
+- **Entregas por dia**, nos últimos 14 dias. Só aparece quando pelo menos 90% das entregas têm data; com menos, o gráfico enganaria, e o andamento por tipo ocupa a largura toda.
+- **Ver quem falta** (botão embaixo da legenda): troca as entregas pela lista de quem não enviou, e o mapa pinta de amarelo só esses municípios. As páginas passam a cada 8 s, ou pelas setas. Na TV a tela volta às entregas depois de 1 minuto sem uso; no celular, quando a pessoa tocar em **Voltar às entregas**. Enquanto a lista está aberta, a rotação dos painéis espera.
 
 ## Sem acesso à Consulta TCE
 
@@ -25,11 +32,11 @@ Sem nenhuma leitura, a TV mostra a página original e a faixa do topo diz por qu
 ## Nomes e clique no mapa
 
 - Os nomes ficam em `rotulos`, dentro de `mapa_ceara.json`: posição e tamanho calculados para caber no contorno de cada município. Só os acompanhados aparecem. Quem é pequeno demais mostra o nome ao passar o mouse.
-- O clique no mapa ou em uma linha das listas abre o município no lugar das listas, com o que cada entidade já enviou. Fecha no botão, em outro clique no mapa, quando chega um alerta ou depois de 30 s sem uso. Enquanto está aberto, a rotação espera.
+- O clique no mapa ou em uma linha das listas abre o município no lugar das entregas, com o que cada entidade já enviou. Fecha no botão, em outro clique no mapa, quando chega um alerta ou depois de 30 s sem uso (só na TV). Enquanto está aberto, a rotação espera.
 
 ## Alerta de nova entrega
 
-O município é recortado do mapa, cresce com o nome e o mascote e volta ao lugar com a cor nova. Em **Original**, o alerta é o antigo. Som, duração e fila são os mesmos nos dois, e um comunicado espera o alerta terminar. A rotação também espera. Com "reduzir movimento" ligado no sistema, o alerta aparece parado.
+O município é recortado do mapa, cresce com o nome e o mascote, sobre fundo escuro para chamar atenção, e volta ao lugar com a cor nova. Em **Original**, o alerta é o antigo. Som, duração e fila são os mesmos nos dois, e um comunicado espera o alerta terminar. A rotação também espera. Com "reduzir movimento" ligado no sistema, o alerta aparece parado.
 
 O mascote animado é `static/sim-mascote.webm` (VP9 com transparência); sem ele, vale a imagem `static/sim-mascote.webp`.
 
