@@ -107,4 +107,14 @@ assert.deepEqual(ids(Sim.separa([chega('x', ico, 'P', '2027-01-04T09:00-03:00')]
 const vira = cria({ retrato: { ...nov, lido: dez.lido + 60 } });
 assert.ok(vira.receber(dez));
 assert.deepEqual([vira.titulo(), Sim.resumo(vira.municipios()).feitos], ['Entregas do SIM · dezembro de 2026', 0]);
+
+// Robô parado, ou ligado e sem login: nos dois casos ninguém lê as entregas.
+const quandoRobo = Date.parse('2026-12-28T17:50:00-03:00'), sinalDe = (iso, resto) => ({ last_heartbeat: iso, status: 'online', tce_authenticated: true, ...resto });
+assert.equal(Sim.robo(null, 0, quandoRobo), null, 'sem resposta do banco, a tela não acusa o robô');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:47:00-03:00'), 0, quandoRobo), null, 'a TV só consulta a cada 2 minutos');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:34:00-03:00'), 0, quandoRobo).titulo, 'Sem leitura desde 17:34');
+assert.equal(Sim.robo(sinalDe('2026-12-27T17:34:00-03:00'), 0, quandoRobo).curto, 'Robô parado desde 27/12 às 17:34');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:49:50-03:00', { status: 'stopped' }), 0, quandoRobo).curto, 'Robô parado desde 17:49');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:49:50-03:00'), quandoRobo - 60e3, quandoRobo), null, 'pode estar entrando de novo');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:49:50-03:00'), quandoRobo - 960e3, quandoRobo).curto, 'Robô sem login desde 17:34');
 console.log('Tela do SIM: ok');

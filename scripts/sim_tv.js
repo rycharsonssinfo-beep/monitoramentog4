@@ -14,10 +14,14 @@ const simNaTela = () => Boolean(panels[index]) && panels[index] === simPanel();
 const simMotivo = () => simTelaCfg.configurado ? 'Sem acesso à lista do SIM, mostrando a página original' : 'Acesso ao SIM não configurado, mostrando a página original';
 const simEntrega = d => ({ id: d.event_id || d.alert_key, municipio: d.municipio, orgao: d.entidade, em: Date.parse(d.detectado_em) || Date.now(), competencia: d.competencia });
 
-const simRoboParado = () => {
-    const robo = robotHeartbeatStatus;
-    return robo && !robo.online ? `Robô do SIM sem sinal há ${toolbarAge(Math.round(robo.age_ms / 1000)) || 'algum tempo'}` : '';
-};
+// Além de parar de vez, o robô pode ficar ligado e sem login na Consulta TCE: nos dois casos nenhuma entrega é lida.
+let simSemLogin = 0;
+function simRoboParado() {
+    simSemLogin = robotHeartbeatStatus?.tce_authenticated === false ? simSemLogin || Date.now() : 0;
+    const aviso = SimTela.robo(robotHeartbeatStatus, simSemLogin, Date.now());
+    simNova.robo(settings.showStatus ? aviso : null);
+    return aviso?.curto ?? '';
+}
 
 function simLeitura() {
     // No mês anterior o que importa é de quando é a lista, e não se o robô está no ar.
@@ -57,6 +61,7 @@ function renderSimEscolha() {
 
 // Faixa do topo com a barra recolhida. Devolve false quando o painel na tela não é o do SIM e não há alerta.
 function simFaixa() {
+    const roboParado = simRoboParado();
     const alerta = simNova.emCena, sim = simNaTela(), nova = sim && simNovaVisivel();
     if (!alerta && !sim) return false;
     if (alerta) compactPanelName.textContent = 'Nova entrega do SIM';
@@ -64,7 +69,7 @@ function simFaixa() {
     const leitura = nova ? simLeitura() : sim && simModo === 'novo' ? { nivel: 'delayed', texto: simMotivo() } : null;
     compactPanelState.hidden = !leitura || !settings.showStatus;
     if (leitura) { compactPanelState.dataset.level = leitura.nivel; compactPanelState.textContent = leitura.texto; }
-    const parado = nova && settings.showStatus && !simPeloRobo && !simNova.noAnterior ? simRoboParado() : '';
+    const parado = nova && settings.showStatus && !simPeloRobo && !simNova.noAnterior ? roboParado : '';
     compactPanelFilter.hidden = !parado;
     if (parado) compactPanelFilter.textContent = parado;
     return true;

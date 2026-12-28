@@ -118,7 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
-# 3.62.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão e escreve o mês no alerta de entrega atrasada.
+# 3.62.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão, avisa quando o robô para e destaca o município completo.
 # 3.61.3: lista do SIM de 11/2026 atualizada pela API de Dados Abertos do TCE (117 de 193).
 # 3.61.2: senha provisória em uma janela na frente da tela de usuários; confirmações visíveis em qualquer ponto da página.
 # 3.61.1: tela do SIM com as cores da 3.60.1 (fundo azul) e a organização da 3.61.0.
@@ -8352,7 +8352,7 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
-                **3.62.0 – SIM: virada do mês e mês anterior (28/12/2026):** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito.
+                **3.62.0 – SIM: virada do mês, mês anterior e robô parado:** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito, quando o aviso do robô informa o mês. Se o robô parar ou perder o login, uma faixa vermelha diz desde quando não há leitura. O alerta destaca quando a última entidade fecha o município.
 
                 **3.61.3 – Entregas do SIM em dia (28/12/2026):** a lista de 11/2026 foi refeita às 17:48 com os dados abertos do Tribunal de Contas: 117 de 193 entidades. Entram as que chegaram com o robô desligado. Quando a hora do envio não é conhecida, a entrega conta no mapa e nos totais, mas aparece sem data.
 
@@ -15768,10 +15768,11 @@ function portalStart(host){
                 const state=g4?g4fState(row):row?.online?'online':'offline';
                 const stamp=g4?(row?.recebido_em||row?.capturado_em):row?.last_heartbeat;
                 const age=toolbarAge(seconds);
-                robotHeartbeatBadge.className=!row?'waiting':state==='online'?'online':age?'stale':'offline';
+                const simParado=g4?'':simRoboParado();
+                robotHeartbeatBadge.className=!row?'waiting':state==='online'&&!simParado?'online':age?'stale':'offline';
                 robotHeartbeatBadge.textContent=g4
                     ? (!row?'Aguardando coleta':state==='online'?'● Robô G4Flex: Ativo':age?`Coleta atrasada · ${age}`:'Coleta indisponível')
-                    : (!row?'Aguardando robô SIM':state==='online'?'Robô SIM conectado':age?`Robô SIM sem sinal · ${age}`:'Robô SIM indisponível');
+                    : (!row?'Aguardando robô SIM':simParado?simParado:state==='online'?'Robô SIM conectado':age?`Robô SIM sem sinal · ${age}`:'Robô SIM indisponível');
                 collectionStamp.hidden=!stamp;
                 if(stamp)collectionStamp.textContent=(g4?'Última coleta: ':'Último sinal: ')+g4fTime(stamp);
                 robotHeartbeatBadge.title=stamp?`${g4?'Última coleta':'Último sinal'}: ${g4fTime(stamp)}`:robotHeartbeatBadge.textContent;

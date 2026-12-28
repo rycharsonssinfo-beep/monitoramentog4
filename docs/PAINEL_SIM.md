@@ -31,7 +31,11 @@ Tela própria das entregas do SIM (v3.60.0, 24/12/2026), no lugar da página da 
 - Sem leitura da Consulta TCE e sem lista nova, `sim_painel.lista_base` usa as mesmas entidades da última lista, todas sem envio (`"zerada": true`), e o robô marca quem entrega. O que chega com o robô parado fica faltando até alguém conferir a lista. Ao mudar o cadastro de entidades, refaça a lista.
 - A lista do mês anterior fica em `"anterior"`, no mesmo arquivo. Com a Consulta TCE respondendo, o servidor lê também o mês anterior, a cada 5 minutos.
 - **De que mês é a entrega?** O robô não diz. O TCE recebe as competências em ordem, então a entrega vale para a mais antiga em aberto (`separa`, em `sim_tela.js`): quem ainda devia novembro entregou novembro. Conferido na exportação de 24/12/2026: nas 254 entregas de 10 e 11/2026, nenhuma saiu de ordem. A regra erra se a entrega atrasada chegar com o robô parado: a seguinte, de dezembro, é contada em novembro até a lista ser refeita. Um aviso com `competencia` ('AAAA-MM') dispensa a regra.
-- A entrega atrasada que chega ao vivo dispara o alerta, com uma tarja "Entrega atrasada de novembro de 2026" e o mapa daquele mês. A que chegou com o robô parado não dispara (pedidos do usuário, 28/12/2026). No alerta **Original**, o mês não aparece.
+- A entrega atrasada que chega ao vivo, em um aviso com `competencia` (robô novo), dispara o alerta com uma tarja "Entrega atrasada de novembro de 2026" e o mapa daquele mês. A que chegou com o robô parado não dispara (pedidos do usuário, 28/12/2026). Sem `competencia`, sai o alerta comum, e a entrega conta no mês da regra acima. No alerta **Original**, o mês não aparece.
+
+## Robô parado
+
+Uma faixa vermelha sobre as entregas, e o selo da faixa do topo, dizem desde quando não há leitura (`SimTela.robo`), em dois casos: sem sinal há mais de 5 minutos em `sim_monitor_status`, ou ligado com `tce_authenticated` falso por mais de 2 minutos e meio, contados a partir de quando a TV percebeu. Usa a consulta que a TV já faz a cada 2 minutos, sem pedido novo ao banco. Falta ver em uso se o robô marca `tce_authenticated` como falso quando o login vence. No mês anterior a faixa não aparece.
 
 ## Sem acesso à Consulta TCE
 
@@ -46,7 +50,7 @@ Sem nenhuma leitura, a TV mostra a página original e a faixa do topo diz por qu
 
 ## Alerta de nova entrega
 
-O município é recortado do mapa, cresce com o nome e o mascote, sobre fundo escuro para chamar atenção, e volta ao lugar com a cor nova. Em **Original**, o alerta é o antigo. Som, duração e fila são os mesmos nos dois, e um comunicado espera o alerta terminar. A rotação também espera. Com "reduzir movimento" ligado no sistema, o alerta aparece parado.
+O município é recortado do mapa, cresce com o nome e o mascote, sobre fundo escuro para chamar atenção, e volta ao lugar com a cor nova. Quando a entrega fecha um município com mais de uma entidade, o alerta destaca **Município completo**. Em **Original**, o alerta é o antigo. Som, duração e fila são os mesmos nos dois, e um comunicado espera o alerta terminar. A rotação também espera. Com "reduzir movimento" ligado no sistema, o alerta aparece parado.
 
 O mascote animado é `static/sim-mascote.webm` (VP9 com transparência); sem ele, vale a imagem `static/sim-mascote.webp`.
 
