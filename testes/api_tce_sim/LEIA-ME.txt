@@ -1,0 +1,21 @@
+﻿TESTE DA API DO TCE PARA AS ENTREGAS DO SIM
+
+COMO USAR
+1. No computador do robô do SIM, extraia o ZIP em C:\ (vai criar C:\SIM_API_TCE_teste).
+2. Abra a pasta e dê dois cliques em INICIAR_TESTE.bat.
+3. Se o Windows mostrar um aviso, clique em "Mais informações" e em "Executar assim mesmo".
+4. Deixe a janela aberta, pode minimizar. O robô do SIM continua aberto como sempre.
+5. Se o computador reiniciar, abra o INICIAR_TESTE.bat de novo. Ele continua de onde parou.
+
+O QUE ELE FAZ
+- A cada 2 minutos, pergunta à API do TCE quais das 193 entidades já têm dados do mês.
+- Anota a hora em que cada entrega apareceu.
+- Grava só na pasta "dados". Não usa senha, não acessa o Supabase e não mexe no robô nem no painel.
+
+O QUE ENVIAR DEPOIS
+Os dois arquivos da pasta "dados":
+- entregas_202611.csv: situação e hora de cada entidade.
+- varreduras.csv: duração e falhas de cada leitura.
+
+PARA DESFAZER
+Feche a janela e apague a pasta C:\SIM_API_TCE_teste. Nada é instalado.
