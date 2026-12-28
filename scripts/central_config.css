@@ -285,6 +285,19 @@
 [class*="st-key-ss_users_row_"] { padding: 10px 14px; border: 1px solid var(--cfg-line); border-radius: 12px; }
 [class*="st-key-ss_users_row_"]:has(button[kind="primary"]) { border-color: #9dbbdc; background: #f1f6fb; box-shadow: inset 3px 0 #2166b8; }
 
+/* Janela da senha provisória: o Streamlit só mostra o botão de copiar com o mouse em cima, e no celular não há mouse.
+   A janela abre fora da Central, por isso as cores vão por extenso. */
+.st-key-ss_users_password [data-testid="stCaptionContainer"] { color: #4a6180; opacity: 1; }
+.st-key-ss_users_password [data-testid="stCaptionContainer"] p { color: #4a6180; }
+.st-key-ss_users_password [data-testid="stCode"] { display: flex; align-items: center; border: 1px solid #d9e4ef; border-radius: 10px; }
+.st-key-ss_users_password [data-testid="stCode"] > pre { flex: 1; min-width: 0; }
+.st-key-ss_users_password [data-testid="stCode"] code { font-size: 15px; overflow-wrap: anywhere; }
+.st-key-ss_users_password [data-testid="stCode"] > pre + div { position: static; flex: none; width: auto; height: auto; padding: 0 10px 0 0; opacity: 1; visibility: visible; pointer-events: auto; }
+.st-key-ss_users_password [data-testid="stCode"] > pre + div * { box-shadow: none; }
+.st-key-ss_users_password [data-testid="stCode"] button { position: static; display: inline-flex; align-items: center; width: auto; height: 40px; padding: 0 12px; gap: 6px; border: 1px solid #7a90a8; border-radius: 8px; background: #fff; color: #0c5f73; transform: none; }
+.st-key-ss_users_password [data-testid="stCode"] button::after { content: "Copiar"; font-size: 15px; font-weight: 600; }
+.st-key-ss_users_password [data-testid="stCode"] button[aria-label="Copied"]::after { content: "Copiada"; }
+
 /* Notebook: sai o nome da área, que já aparece no título da seção */
 @media (max-width: 1500px) {
   .cfg-brand span { display: none; }
