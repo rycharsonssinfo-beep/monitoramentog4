@@ -73,7 +73,7 @@
 .sim-prazo strong { display: block; margin-bottom: 6px; font-size: 74px; line-height: 1; font-weight: 700; letter-spacing: -.035em; color: #fff; }
 .sim-prazo .sim-fim { font-size: 52px; }         /* "Encerrado" não pode encostar no mapa */
 .sim-legenda {
-    position: absolute; left: 668px; bottom: 118px;
+    position: absolute; left: 668px; bottom: 186px;
     display: grid; grid-template-columns: 28px auto; align-items: center; gap: 12px 16px;
     font-size: 24px; font-weight: 500; color: #dbe6f2; white-space: nowrap;
 }
@@ -89,9 +89,10 @@
 }
 .sim-botao:hover { border-color: var(--tinta); }
 .sim-botao:focus-visible { outline: 3px solid var(--marca-2); outline-offset: 3px; }
-.sim-alterna { position: absolute; left: 668px; right: 44px; bottom: 36px; border-color: #5f80b3; background: var(--fora); color: #fff; }
-.sim-alterna:hover { border-color: #dbe6f2; }
-.sim-alterna:focus-visible { outline-color: var(--marca); }
+.sim-botoes { position: absolute; left: 668px; right: 44px; bottom: 36px; display: grid; gap: 12px; }
+.sim-botoes .sim-botao { border-color: #5f80b3; background: var(--fora); color: #fff; }
+.sim-botoes .sim-botao:hover { border-color: #dbe6f2; }
+.sim-botoes .sim-botao:focus-visible { outline-color: var(--marca); }
 
 /* Lado das entregas */
 .sim-listas {
@@ -158,7 +159,7 @@
 .sim-aberto .sim-botao { align-self: flex-start; margin-top: 18px; }
 
 /* Antes da primeira leitura */
-.sim-vazia :is(.sim-mar, .sim-prazo, .sim-legenda, .sim-alterna) { display: none; }
+.sim-vazia :is(.sim-mar, .sim-prazo, .sim-legenda, .sim-botoes) { display: none; }
 .sim-espera { margin: auto; font-size: 34px; font-weight: 600; color: var(--tinta-2); }
 
 /* Alerta: o município é recortado do mapa e cresce na tela. */
@@ -180,6 +181,7 @@
 .sim-recado h2 path { fill: none; stroke: #062b33; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .sim-recado h1 { margin: 14px 0 0 -.043em; font-size: 208px; line-height: 1.02; font-weight: 700; letter-spacing: -.045em; text-wrap: balance; color: #fff; }
 .sim-recado p { margin-top: 20px; font-size: 48px; font-weight: 600; line-height: 1.2; letter-spacing: -.015em; }
+.sim-recado .sim-atrasada { align-self: flex-start; width: fit-content; margin-top: 18px; padding: 6px 18px 8px; border-radius: 8px; background: var(--prazo); font-size: 34px; color: #2b1d00; }
 .sim-recado .sim-orgao { font-size: 32px; }
 .sim-recado p span { font-weight: 500; color: #c7d5e6; }
 .sim-recado .sim-resto { margin-top: 8px; font-size: 36px; font-weight: 500; letter-spacing: 0; color: #c7d5e6; }
@@ -196,7 +198,7 @@
 .sim-fone .sim-quadro { position: relative; width: auto; height: auto; }
 .sim-fone .sim-mapa { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 16px; width: auto; padding: 18px 16px 20px; background: var(--noite); }
 .sim-fone .sim-mapa .sim-estado { position: relative; inset: auto; height: auto; max-width: 560px; aspect-ratio: 1010 / 1032; margin: 10px auto 0; }
-.sim-fone :is(.sim-mar, .sim-prazo, .sim-legenda, .sim-alterna) { position: static; text-align: left; }
+.sim-fone :is(.sim-mar, .sim-prazo, .sim-legenda, .sim-botoes) { position: static; text-align: left; }
 .sim-fone .sim-mar { display: grid; grid-template-columns: auto 1fr; align-items: end; column-gap: 12px; order: 1; }
 .sim-fone .sim-placar { margin: 0; padding: 0; font-size: 68px; }
 .sim-fone .sim-mar p { margin: 0; font-size: 16px; }
@@ -211,7 +213,7 @@
 .sim-fone .sim-legenda :is(b, .sim-fraca b) { min-width: 0; font-size: 17px; }
 .sim-fone .sim-legenda .sim-fraca { font-size: 14px; }
 .sim-fone .sim-botao { min-height: 44px; padding: 0 14px; font-size: 16px; }
-.sim-fone .sim-alterna { order: 5; grid-column: 1 / -1; margin-top: 16px; text-align: center; }
+.sim-fone .sim-botoes { order: 5; grid-column: 1 / -1; margin-top: 16px; }
 .sim-fone .sim-listas { position: static; padding: 20px 16px 28px; }
 .sim-fone .sim-bloco h2 { font-size: 20px; }
 .sim-fone .sim-bloco > p { font-size: 15px; }
@@ -259,6 +261,7 @@
 .sim-fone .sim-recado h2 svg { width: 21px; height: 21px; }
 .sim-fone .sim-recado h1 { margin-top: 6px; font-size: 64px; }
 .sim-fone .sim-recado p { margin-top: 8px; font-size: 19px; }
+.sim-fone .sim-recado .sim-atrasada { margin-top: 10px; padding: 3px 10px 4px; border-radius: 6px; font-size: 15px; }
 .sim-fone .sim-recado .sim-orgao { font-size: 16px; }
 .sim-fone .sim-recado .sim-resto { margin-top: 2px; font-size: 16px; }
 .sim-fone .sim-soma { left: 22px; bottom: 26px; width: 160px; }

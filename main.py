@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.62.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão e escreve o mês no alerta de entrega atrasada.
 # 3.61.3: lista do SIM de 11/2026 atualizada pela API de Dados Abertos do TCE (117 de 193).
 # 3.61.2: senha provisória em uma janela na frente da tela de usuários; confirmações visíveis em qualquer ponto da página.
 # 3.61.1: tela do SIM com as cores da 3.60.1 (fundo azul) e a organização da 3.61.0.
@@ -159,7 +160,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.61.3"
+APP_VERSION = "3.62.0"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -4530,24 +4531,29 @@ def _leitor_sim(versao):
 
 
 def _ler_entregas_sim(paineis, cfg, espera=0):
-    """Retrato das entregas para a tela do SIM. Não espera a rede, a não ser que se peça."""
+    """Retrato das entregas para a tela do SIM, do mês e do anterior. Não espera a rede, a não ser que se peça."""
     painel = next((p for p in paineis if _is_sim_panel_config(p) and url_valida(p.get("link", ""))), None)
     credenciais = _sim_api_credentials()
     cfg = dict(cfg)
     competencia = _sim_api_competencia(cfg)
-    base = sim_painel.lista_base(*competencia) if painel else None
+    passada = sim_painel.competencia_anterior(*competencia)
+    base, anterior = (sim_painel.lista_base(*quando) if painel else None for quando in (competencia, passada))
     if not painel or not credenciais["configured"]:
-        return {"retrato": base, "erro": "", "configurado": bool(base), "base": bool(base)}
+        return {"retrato": base, "anterior": anterior, "erro": "", "configurado": bool(base), "base": bool(base)}
     leitor = _leitor_sim(APP_VERSION)
 
-    def buscar():
-        resposta = buscar_sim_submissions_servidor(painel["link"], cfg, credenciais, leitor.sessao)
+    def buscar(ano, mes):
+        do_mes = {**cfg, "competence_mode": "manual", "manual_year": ano, "manual_month": mes}
+        resposta = buscar_sim_submissions_servidor(painel["link"], do_mes, credenciais, leitor.sessao)
         if not resposta["ok"]:
             raise RuntimeError(resposta["error"])
         return sim_painel.retrato(agrupar_sim_submissions_servidor(resposta["data"]))
 
-    retrato, erro = leitor.ler((painel["link"], *competencia), buscar, 0 if base else espera)
-    return {"retrato": retrato or base, "erro": erro, "configurado": True, "base": not retrato and bool(base)}
+    retrato, erro = leitor.ler((painel["link"], *competencia), lambda: buscar(*competencia), 0 if base else espera)
+    # O mês anterior muda pouco: uma leitura a cada 5 minutos, e só quando a fonte está respondendo.
+    if retrato:
+        anterior = leitor.ler((painel["link"], *passada), lambda: buscar(*passada), intervalo=300)[0] or anterior
+    return {"retrato": retrato or base, "anterior": anterior, "erro": erro, "configurado": True, "base": not retrato and bool(base)}
 
 
 def _iframe_policy_from_headers(headers, final_url=""):
@@ -8346,6 +8352,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.62.0 – SIM: virada do mês e mês anterior (28/12/2026):** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito.
+
                 **3.61.3 – Entregas do SIM em dia (28/12/2026):** a lista de 11/2026 foi refeita às 17:48 com os dados abertos do Tribunal de Contas: 117 de 193 entidades. Entram as que chegaram com o robô desligado. Quando a hora do envio não é conhecida, a entrega conta no mapa e nos totais, mas aparece sem data.
 
                 **3.61.2 – Senha provisória à vista (28/12/2026):** ao redefinir uma senha ou criar uma conta, a senha provisória abre em uma janela na frente da tela, com o botão **Copiar**. Antes ela aparecia no topo da página, longe do botão. As outras confirmações de **Usuários e permissões** também passam a aparecer em qualquer ponto da página.

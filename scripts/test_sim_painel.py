@@ -63,15 +63,24 @@ class Dados(unittest.TestCase):
         self.assertEqual(sim.com_novidades(nova, leitura(False, 220))["entregas"], [])
         self.assertEqual(sim.com_novidades(leitura(False, 100, mes=10), leitura(True, 160))["entregas"], [])
 
-    def test_lista_base_vale_so_na_competencia(self):
+    def test_lista_base_e_a_virada_do_mes(self):
         original = sim.LISTA_BASE
         with TemporaryDirectory() as pasta:
             sim.LISTA_BASE = Path(pasta) / "base.json"
             try:
                 self.assertIsNone(sim.lista_base(2026, 11))
-                sim.LISTA_BASE.write_text(json.dumps({"ano": 2026, "mes": 11, "municipios": {}}), encoding="utf-8")
-                self.assertTrue(sim.lista_base(2026, 11))
-                self.assertIsNone(sim.lista_base(2026, 12))
+                outubro = {"ano": 2026, "mes": 10, "lido": 5, "municipios": {"2309508": "P1C1"}, "entregas": [], "nomes": {}}
+                novembro = {"ano": 2026, "mes": 11, "lido": 9, "municipios": {"2309508": "P1C0"}, "entregas": [["2309508", "P", 8, 1]], "nomes": {}}
+                sim.LISTA_BASE.write_text(json.dumps({**novembro, "anterior": outubro}), encoding="utf-8")
+                self.assertEqual(sim.lista_base(2026, 11), novembro)
+                self.assertEqual(sim.lista_base(2026, 10), outubro)
+                self.assertIsNone(sim.lista_base(2026, 9))
+                # Sem lista nova, as mesmas entidades recomeçam do zero, na virada do mês.
+                dezembro = sim.lista_base(2026, 12)
+                self.assertEqual((dezembro["municipios"], dezembro["entregas"], dezembro["zerada"]), ({"2309508": "P0C0"}, [], True))
+                self.assertEqual(dezembro["lido"], sim.momento("2027-01-01T00:00:00-03:00")[0])
+                self.assertEqual(sim.lista_base(2027, 1)["lido"], sim.momento("2027-02-01T00:00:00-03:00")[0])
+                self.assertEqual([sim.competencia_anterior(2027, 1), sim.competencia_anterior(2026, 12)], [(2026, 12), (2026, 11)])
             finally:
                 sim.LISTA_BASE = original
 

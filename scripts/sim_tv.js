@@ -6,13 +6,13 @@ let simModo = (() => { try { return localStorage.getItem(simModoKey) === 'origin
 let simErro = simTelaCfg.erro, simEsperando = simTelaCfg.configurado && !simErro;
 // Com a lista feita à mão, quem mantém a tela em dia é o robô.
 let simPeloRobo = Boolean(simTelaCfg.base);
-const simNova = SimTela.criar({ ...simTelaCfg, mapa: SIM_MAPA, mascote: { ...simTelaCfg.mascote, reserva: simAlertSettings.mascot } });
+const simNova = SimTela.criar({ ...simTelaCfg, mapa: SIM_MAPA, mascote: { ...simTelaCfg.mascote, reserva: simAlertSettings.mascot }, aoTrocarMes: () => renderCompactState() });
 
 // Sem nenhuma leitura, a página original toma o lugar da tela nova. Com leitura antiga, a tela nova fica e diz desde quando está parada.
 const simNovaVisivel = () => simModo === 'novo' && (simNova.temDados || simEsperando);
 const simNaTela = () => Boolean(panels[index]) && panels[index] === simPanel();
 const simMotivo = () => simTelaCfg.configurado ? 'Sem acesso à lista do SIM, mostrando a página original' : 'Acesso ao SIM não configurado, mostrando a página original';
-const simEntrega = d => ({ id: d.event_id || d.alert_key, municipio: d.municipio, orgao: d.entidade, em: Date.parse(d.detectado_em) || Date.now() });
+const simEntrega = d => ({ id: d.event_id || d.alert_key, municipio: d.municipio, orgao: d.entidade, em: Date.parse(d.detectado_em) || Date.now(), competencia: d.competencia });
 
 const simRoboParado = () => {
     const robo = robotHeartbeatStatus;
@@ -20,6 +20,8 @@ const simRoboParado = () => {
 };
 
 function simLeitura() {
+    // No mês anterior o que importa é de quando é a lista, e não se o robô está no ar.
+    if (simNova.noAnterior) return simNova.conferido();
     if (!simPeloRobo) return simNova.frescor(Date.now());
     const parado = simRoboParado();
     return parado ? { nivel: 'stopped', texto: parado } : { nivel: 'live', texto: 'Ao vivo pelo robô do SIM' };
@@ -58,11 +60,11 @@ function simFaixa() {
     const alerta = simNova.emCena, sim = simNaTela(), nova = sim && simNovaVisivel();
     if (!alerta && !sim) return false;
     if (alerta) compactPanelName.textContent = 'Nova entrega do SIM';
-    else if (nova) compactPanelName.textContent = simNova.dados.titulo();
+    else if (nova) compactPanelName.textContent = simNova.vista.titulo();
     const leitura = nova ? simLeitura() : sim && simModo === 'novo' ? { nivel: 'delayed', texto: simMotivo() } : null;
     compactPanelState.hidden = !leitura || !settings.showStatus;
     if (leitura) { compactPanelState.dataset.level = leitura.nivel; compactPanelState.textContent = leitura.texto; }
-    const parado = nova && settings.showStatus && !simPeloRobo ? simRoboParado() : '';
+    const parado = nova && settings.showStatus && !simPeloRobo && !simNova.noAnterior ? simRoboParado() : '';
     compactPanelFilter.hidden = !parado;
     if (parado) compactPanelFilter.textContent = parado;
     return true;
@@ -73,10 +75,10 @@ function simAlertar(entrega, segundos, aoTerminar) {
     renderCompactState();
 }
 
-function simReceber({ retrato, erro, base }) {
+function simReceber({ retrato, anterior, erro, base }) {
     const antes = simNovaVisivel();
     simErro = erro; simPeloRobo = Boolean(base);
-    if (retrato) simNova.receber(retrato); else if (erro) simEsperando = false;
+    if (retrato) simNova.receber(retrato, anterior); else if (erro) simEsperando = false;
     if (simNovaVisivel() !== antes) { simArruma(); updateHeader(); } else renderCompactState();
 }
 
@@ -88,10 +90,12 @@ function simIniciar() {
     setTimeout(() => { simEsperando = false; simArruma(); updateHeader(); }, 20000);
     setInterval(() => { if (simNaTela()) renderCompactState(); }, 15000);
     setTimeout(() => simNova.buscarMascote().catch(erro => log(`Mascote animado indisponível: ${erro.message}`)), 4000);
-    // As entregas que o robô viu neste mês completam a lista das últimas; aqui nenhuma vira alerta.
+    // As entregas que o robô viu neste mês completam a lista das últimas, e as que vieram depois da lista do mês anterior
+    // completam aquele mês; aqui nenhuma vira alerta.
     if (!simPanel() || !simTelaCfg.configurado) return;
     const mes = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' }).slice(0, 8);
-    fetchRobotEvents({ detectado_em: `gte.${mes}01T00:00:00-03:00`, order: 'detectado_em.desc', limit: simPeloRobo ? '400' : '12' })
+    const inicio = Math.min(Date.parse(`${mes}01T00:00:00-03:00`), simNova.anterior ? simNova.anterior.lido * 1000 : Infinity);
+    fetchRobotEvents({ detectado_em: `gte.${new Date(inicio).toISOString()}`, order: 'detectado_em.desc', limit: simPeloRobo ? '400' : '12' })
         .then(entregas => entregas.forEach(entrega => simNova.avisar(simEntrega(entrega))))
         .catch(erro => log(`Últimas entregas do robô indisponíveis: ${erro.message}`));
 }

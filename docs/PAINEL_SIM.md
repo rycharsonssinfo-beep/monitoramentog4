@@ -23,11 +23,21 @@ Tela própria das entregas do SIM (v3.60.0, 24/12/2026), no lugar da página da 
 - **Entregas por dia**, nos últimos 14 dias. Só aparece quando pelo menos 90% das entregas têm data; com menos, o gráfico enganaria, e o andamento por tipo ocupa a largura toda.
 - **Ver quem falta** (botão embaixo da legenda): troca as entregas pela lista de quem não enviou, e o mapa pinta de amarelo só esses municípios (listrado, se já enviaram em parte). As páginas passam a cada 8 s, ou pelas setas. Na TV a tela volta às entregas depois de 1 minuto sem uso; no celular, quando a pessoa tocar em **Voltar às entregas**. Enquanto a lista está aberta, a rotação dos painéis espera.
 
+- **Ver novembro** (o nome é o do mês anterior): mostra a competência anterior, aberta em quem ficou devendo. **Ver quem enviou** troca para as entregas dela. Volta sozinha ao mês atual depois de 1 minuto sem uso (só na TV) ou quando chega um alerta. Sem lista do mês anterior, o botão não aparece.
+
+## Virada do mês
+
+- A competência é sempre a do mês anterior ao de hoje. No dia 1º o servidor passa a mandar a nova, e a TV aberta troca em até 15 s, sem recarregar.
+- Sem leitura da Consulta TCE e sem lista nova, `sim_painel.lista_base` usa as mesmas entidades da última lista, todas sem envio (`"zerada": true`), e o robô marca quem entrega. O que chega com o robô parado fica faltando até alguém conferir a lista. Ao mudar o cadastro de entidades, refaça a lista.
+- A lista do mês anterior fica em `"anterior"`, no mesmo arquivo. Com a Consulta TCE respondendo, o servidor lê também o mês anterior, a cada 5 minutos.
+- **De que mês é a entrega?** O robô não diz. O TCE recebe as competências em ordem, então a entrega vale para a mais antiga em aberto (`separa`, em `sim_tela.js`): quem ainda devia novembro entregou novembro. Conferido na exportação de 24/12/2026: nas 254 entregas de 10 e 11/2026, nenhuma saiu de ordem. A regra erra se a entrega atrasada chegar com o robô parado: a seguinte, de dezembro, é contada em novembro até a lista ser refeita. Um aviso com `competencia` ('AAAA-MM') dispensa a regra.
+- A entrega atrasada que chega ao vivo dispara o alerta, com uma tarja "Entrega atrasada de novembro de 2026" e o mapa daquele mês. A que chegou com o robô parado não dispara (pedidos do usuário, 28/12/2026). No alerta **Original**, o mês não aparece.
+
 ## Sem acesso à Consulta TCE
 
 Sem nenhuma leitura, a TV mostra a página original e a faixa do topo diz por quê. Em 24/12/2026 o firewall do site recusava o servidor do Streamlit Cloud (HTTP 403 no login): é preciso liberar os IPs de saída dele. O botão **Testar conexão com o SIM**, nas Configurações, mostra a resposta.
 
-`scripts/assets/sim_lista_base.json` é opcional e cobre esse caso: uma lista conferida à mão, no formato de `sim_painel.retrato()`, que vale só na competência dela. O robô marca o que chega depois. A lista também pode sair da API de Dados Abertos do TCE (balancete da competência presente = entregue); ela não informa a hora do envio, então entra sem data a entrega que ninguém viu chegar. A leitura da API, quando volta, toma o lugar da lista.
+`scripts/assets/sim_lista_base.json` é opcional e cobre esse caso: uma lista conferida à mão, no formato de `sim_painel.retrato()`. O robô marca o que chega depois. A lista também pode sair da API de Dados Abertos do TCE (balancete da competência presente = entregue); ela não informa a hora do envio, então entra sem data a entrega que ninguém viu chegar. A leitura da API, quando volta, toma o lugar da lista.
 
 ## Nomes e clique no mapa
 

@@ -120,13 +120,29 @@ def retrato(agrupado, lido=None):
 def lista_base(ano, mes):
     """Lista conferida à mão, para quando a Consulta TCE não aceita o servidor do painel; o robô avisa o que veio depois.
 
-    Só vale na competência em que foi feita. O arquivo é opcional e tem o mesmo formato de retrato().
+    O arquivo é opcional: uma lista no formato de retrato() e, em "anterior", a do mês antes dela. Nas competências
+    seguintes, até alguém conferir outra lista, valem as mesmas entidades, todas sem envio ("zerada").
     """
     try:
         base = json.loads(LISTA_BASE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return base if (base.get("ano"), base.get("mes")) == (ano, mes) else None
+    anterior = base.pop("anterior", None)
+    for lista in (base, anterior):
+        if lista and (lista.get("ano"), lista.get("mes")) == (ano, mes):
+            return lista
+    if not base.get("municipios") or (base["ano"], base["mes"]) > (ano, mes):
+        return None
+    return {
+        "ano": ano, "mes": mes, "zerada": True,
+        "lido": int(datetime(ano + mes // 12, mes % 12 + 1, 1, tzinfo=FUSO_CEARA).timestamp()),
+        "municipios": {codigo: situacao.replace("1", "0") for codigo, situacao in base["municipios"].items()},
+        "entregas": [], "nomes": base.get("nomes", {}),
+    }
+
+
+def competencia_anterior(ano, mes):
+    return (ano, mes - 1) if mes > 1 else (ano - 1, 12)
 
 
 def _enviadas(situacao):
@@ -165,7 +181,7 @@ class LeitorSim:
         self._trava = threading.Lock()
         self._leituras = {}
 
-    def ler(self, chave, buscar, espera=0):
+    def ler(self, chave, buscar, espera=0, intervalo=None):
         """Devolve (retrato, erro) sem esperar a rede; só a primeira leitura pode aguardar até `espera` segundos."""
         with self._trava:
             leitura = self._leituras.get(chave)
@@ -175,13 +191,13 @@ class LeitorSim:
                 leitura = self._leituras[chave] = {"retrato": None, "erro": "", "falhas": 0, "proxima": 0, "lendo": None}
             if leitura["lendo"] is None and time.monotonic() >= leitura["proxima"]:
                 leitura["lendo"] = threading.Event()
-                threading.Thread(target=self._buscar, args=(leitura, buscar), name="ss_sim", daemon=True).start()
+                threading.Thread(target=self._buscar, args=(leitura, buscar, intervalo or self.intervalo), name="ss_sim", daemon=True).start()
             lendo = leitura["lendo"]
         if espera and lendo and not leitura["retrato"]:
             lendo.wait(espera)
         return leitura["retrato"], leitura["erro"]
 
-    def _buscar(self, leitura, buscar):
+    def _buscar(self, leitura, buscar, intervalo):
         try:
             novo, erro = buscar(), ""
         except Exception as falha:  # a TV mostra o motivo; nada aqui pode derrubar as próximas leituras
@@ -191,6 +207,6 @@ class LeitorSim:
                 leitura["retrato"] = com_novidades(leitura["retrato"], novo)
             leitura["erro"] = erro
             leitura["falhas"] = leitura["falhas"] + 1 if erro else 0
-            leitura["proxima"] = time.monotonic() + self.intervalo * min(5, max(1, leitura["falhas"]))
+            leitura["proxima"] = time.monotonic() + intervalo * min(5, max(1, leitura["falhas"]))
             lendo, leitura["lendo"] = leitura["lendo"], None
         lendo.set()
