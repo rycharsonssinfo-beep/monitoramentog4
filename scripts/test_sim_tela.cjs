@@ -62,6 +62,23 @@ const pelaBase = cria();
 pelaBase.avisar(aviso);
 assert.equal(Sim.resumo(pelaBase.municipios()).feitos, 5);
 
+// Só contabilidade: conta apenas as entidades do grupo, e volta a contar todas quando desligado.
+const comGrupo = cria({ grupo: [`${oros}P`, `${sobral}PC`] });
+assert.equal(comGrupo.temGrupo, true);
+assert.equal(Sim.resumo(comGrupo.municipios()).total, 6);
+comGrupo.soGrupo = true;
+assert.deepEqual([Sim.resumo(comGrupo.municipios()).total, comGrupo.municipios().size, comGrupo.pendentes(comGrupo.municipios()).length], [3, 2, 0]);
+assert.equal(Sim.situacao(comGrupo.municipios().get(oros)), 'c');
+assert.equal(Sim.situacao(comGrupo.municipios(false).get(oros)), 'm');
+comGrupo.avisar({ id: 'g1', municipio: 'Icó', orgao: 'PREFEITURA MUNICIPAL DE ICÓ', em: agora });
+comGrupo.avisar({ id: 'g2', municipio: 'Orós', orgao: 'CÂMARA MUNICIPAL DE ORÓS', em: agora });
+assert.deepEqual(comGrupo.ultimas(agora).map(e => e.codigo), [sobral]);
+assert.equal(comGrupo.ultimas(agora, false).length, 3);
+comGrupo.soGrupo = false;
+assert.equal(comGrupo.ultimas(agora).length, 3);
+assert.equal(cria().temGrupo, false);
+assert.equal(cria({ grupo: ['2300101P'] }).temGrupo, false);
+
 // Entregas por dia: 14 dias, terminando hoje, no fuso do Ceará. Sem data em quase todas, não há gráfico.
 const entrega = iso => ({ em: Date.parse(iso) });
 const datadas = ['2026-12-24T00:10:00-03:00', '2026-12-23T23:50:00-03:00', '2026-12-23T08:00:00-03:00', '2026-12-08T08:00:00-03:00'].map(entrega);

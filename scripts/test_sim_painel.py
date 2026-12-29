@@ -1,8 +1,10 @@
+import io
 import json
 import sys
 import threading
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -74,6 +76,49 @@ class Dados(unittest.TestCase):
                 self.assertIsNone(sim.lista_base(2026, 12))
             finally:
                 sim.LISTA_BASE = original
+
+
+def planilha(*linhas):
+    """Um .xlsx mínimo, com nomes de exemplo."""
+    letras = "ABC"
+    corpo = "".join(f'<row r="{n}">' + "".join(
+        f'<c r="{letras[i]}{n}" t="inlineStr"><is><t>{valor}</t></is></c>' if isinstance(valor, str) else f'<c r="{letras[i]}{n}"><v>{valor}</v></c>'
+        for i, valor in enumerate(linha) if valor is not None) + "</row>" for n, linha in enumerate(linhas, 1))
+    saida = io.BytesIO()
+    with zipfile.ZipFile(saida, "w") as pacote:
+        pacote.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{corpo}</sheetData></worksheet>')
+    return saida.getvalue()
+
+
+class Contabilidade(unittest.TestCase):
+    def test_le_a_coluna_cont(self):
+        lidas = sim.contabilidade_da_planilha(planilha(
+            ("ENTIDADES/MUNICIPIOS", "PERFIL", "CONT"),
+            ("PREFEITURAS",),
+            ("PREFEITURA MUNICIPAL DE ORÓS", 1, 1),
+            ("PREFEITURA MUNICIPAL DE CEDRO", 1),
+            ("PREFEITURA MUNICIPAL DE CEDRO - PERNAMBUCO", 1, 1),
+            ("CÂMARA MUNICIPAL DE CEDRO DO PE", 1, 1),
+            ("CÂMARA MUNICIPAL DE ORÓS", 1),
+            ("ESCRITORIO EXEMPLO - CM ORÓS", 1, 1),
+            ("CONSÓRCIO PÚBLICO DE ORÓS", 1, 1),
+            ("TOTAL PREFEITURA", 9, 9),
+        ))
+        cedro = sim.codigo_municipio(nome="Cedro")
+        self.assertEqual(lidas, {("2309508", "P"): True, (cedro, "P"): False, ("2309508", "C"): True})
+
+    def test_recusa_o_que_nao_serve(self):
+        for arquivo in (b"texto", planilha(("ENTIDADES", "PERFIL"), ("PREFEITURA MUNICIPAL DE ORÓS", 1)), planilha(("ENTIDADES", "PERFIL", "CONT"), ("PREFEITURA MUNICIPAL DE ORÓS", 1))):
+            with self.assertRaises(ValueError):
+                sim.contabilidade_da_planilha(arquivo)
+
+    def test_grupo_guardado(self):
+        entidades = {("2309508", "C"), ("2309508", "P"), ("2300101", "I")}
+        grupo = sim.grupo_compacto(entidades)
+        self.assertEqual(grupo, ["2300101I", "2309508PC"])
+        self.assertEqual(sim.abrir_grupo(grupo), entidades)
+        self.assertEqual(sim.normalizar_grupo(grupo + ["<b>", 3, "2309508X"]), grupo)
+        self.assertEqual(sim.normalizar_grupo(None), [])
 
 
 class Leitura(unittest.TestCase):
