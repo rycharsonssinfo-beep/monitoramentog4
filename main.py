@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.63.0: pausa nas páginas de quem falta, e a lista fica aberta até alguém voltar às entregas.
 # 3.62.1: o botão "Ver só contabilidade" passa a se chamar "Contabilidade".
 # 3.62.0: botão "Ver só contabilidade" na tela do SIM, com o grupo lido da planilha nas Configurações.
 # 3.61.4: lista do SIM de 11/2026 com a leitura de 29/12, 07:43 (120 de 193).
@@ -162,7 +163,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.62.1"
+APP_VERSION = "3.63.0"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -8385,6 +8386,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.63.0 – Quem falta com pausa (29/12/2026):** na tela nova do SIM, a lista de quem falta ganhou um botão de **pausa** ao lado das setas, para ler uma página com calma, e só sai da tela quando alguém clica em **Voltar às entregas**. O alerta de nova entrega continua aparecendo por cima, e a lista volta depois dele. Com mais de um painel no rodízio, eles seguem passando 1 minuto depois do último clique.
+
                 **3.62.1 – Botão Contabilidade (29/12/2026):** o botão **Ver só contabilidade**, na tela nova do SIM, passa a se chamar **Contabilidade**.
 
                 **3.62.0 – SIM só com a contabilidade (29/12/2026):** o botão **Ver só contabilidade**, na tela nova do SIM, mostra apenas as prefeituras, câmaras e previdências que têm o sistema de contabilidade: mapa, totais, últimas entregas e quem falta passam a contar só esse grupo. A escolha fica guardada em cada TV e o alerta continua valendo para todas as entidades. Para o botão aparecer, envie a planilha de clientes em **Configurações > Alerta de Nova Entrega SIM**.
