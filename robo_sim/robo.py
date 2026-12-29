@@ -31,7 +31,7 @@ from nucleo import (PARADA, Dia, Mes, anterior, carregar, com_traco, competencia
                     nome_do_mes)
 from tce import agora, chave, nome
 
-VERSAO = "2.0.1"
+VERSAO = "2.0.2"
 PASTA = Path(__file__).resolve().parent
 PORTA = 47616
 INTERVALO_DO_ANTERIOR = 300
@@ -516,6 +516,7 @@ def atendente(robo, senha):
             self.end_headers()
             with robo.trava:
                 robo.janelas += 1
+            threading.Thread(target=windows.identificar_janela, daemon=True).start()
             ultimo = None
             try:
                 while not robo.fim.is_set():
