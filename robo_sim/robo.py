@@ -31,7 +31,7 @@ from nucleo import (PARADA, Dia, Mes, anterior, carregar, com_traco, competencia
                     nome_do_mes)
 from tce import agora, chave, nome
 
-VERSAO = "2.0.2"
+VERSAO = "2.0.3"
 PASTA = Path(__file__).resolve().parent
 PORTA = 47616
 INTERVALO_DO_ANTERIOR = 300
@@ -65,6 +65,7 @@ class Robo:
         self.meses = {}
         self.fila = carregar(pasta / "fila.json", [])  # alertas à espera de envio
         self.enviado = {}  # competência: o que o banco já tem
+        self.lidos = set()  # meses já lidos desde que o robô abriu
         self.rodada = 0
         self.lendo = None  # {"competencia", "lidas", "total"}
         self.pausado, self.retomada = None, None
@@ -149,6 +150,7 @@ class Robo:
             self.falha_tce = fatal or ("" if boa else "O TCE não respondeu a todas as consultas")
             if boa:
                 mes.lido = self.agora().isoformat()
+                self.lidos.add(mes.competencia)
             mes.salvar()
             parou = (boa and antes and mes.competencia == competencia_atual(self.agora())
                      and (ler(mes.lido) - ler(antes)).total_seconds() > limite)
@@ -180,6 +182,8 @@ class Robo:
                 self.anterior_lido = (passado.competencia, agora_)
                 with self.trava:  # sem ninguém pendente, a leitura também vale
                     passado.lido = self.agora().isoformat()
+                    self.lidos.add(passado.competencia)
+                    passado.salvar()
         self.rodada += 1
         return boa
 
@@ -243,7 +247,8 @@ class Robo:
             avisos = sorted(self.fila, key=lambda a: a["evento"]["detectado_em"])[:200] if alertas else []
             registros, inteiros = [], {}
             for mes in self.atuais():
-                if not mes.completo():
+                # Antes da primeira leitura a hora guardada pode ser mais velha que a do banco, que recusaria o registro.
+                if not mes.completo() or mes.competencia not in self.lidos:
                     continue
                 registro, competencia = mes.registro(), com_traco(mes.competencia)
                 conteudo = json.dumps({**registro, "lido": 0}, sort_keys=True)

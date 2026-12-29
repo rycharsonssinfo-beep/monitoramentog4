@@ -30,7 +30,7 @@ class Mundo:
     def __init__(self, inicio="2026-12-29T09:00:00"):
         self.hora = datetime.fromisoformat(inicio).replace(tzinfo=FUSO)
         self.enviaram, self.mudos, self.fatal = set(), set(), None
-        self.envios, self.recusa, self.liberado, self.banco = [], None, True, {}
+        self.envios, self.recusa, self.liberado, self.banco, self.horas = [], None, True, {}, {}
         self.pasta = tempfile.TemporaryDirectory()
         self.abrir()
 
@@ -57,6 +57,9 @@ class Mundo:
         self.envios.append(envio)
         faltam = []
         for r in envio["registros"]:
+            if r["lido"] < self.horas.get(r["competencia"], ""):
+                continue  # o banco não troca um registro por outro mais velho
+            self.horas[r["competencia"]] = r["lido"]
             if "registro" in r:
                 self.banco[r["competencia"]] = r["registro"]
             elif r["competencia"] not in self.banco:
@@ -240,6 +243,18 @@ class Regras(unittest.TestCase):
         self.m.enviaram.add((202611, CRUZ_P))
         self.m.passa(4)
         self.assertEqual(len(self.m.alertas()), 1)
+
+    def test_mudar_a_lista_vale_para_os_dois_meses(self):
+        self.m.enviaram.add((202610, UMARI_P))  # mês anterior completo: ninguém mais a consultar
+        self.m.passa(8)
+        completa = list(ENTIDADES)
+        self.addCleanup(lambda: ENTIDADES.__setitem__(slice(None), completa))
+        del ENTIDADES[2]
+        self.m.abrir()
+        self.m.robo.bater()
+        self.m.passa(4)
+        self.assertEqual(list(self.m.banco["2026-10"]["municipios"]), ["2304251"])
+        self.assertEqual(list(self.m.banco["2026-11"]["municipios"]), ["2304251"])
 
     def test_mesmo_alerta_tem_o_mesmo_numero(self):
         mes = self.m.robo.mes(202611)
