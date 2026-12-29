@@ -131,9 +131,12 @@ const SimTela = (() => {
     }
 
     // ---------- o que a TV sabe ----------
-    function criaDados({ mapa, diaDoPrazo = 30, automatica = true, retrato = null }) {
+    function criaDados({ mapa, diaDoPrazo = 30, automatica = true, retrato = null, grupo = [] }) {
         const { formas, codigo } = mapa;
-        let atual = null, avisos = [];
+        let atual = null, avisos = [], soGrupo = false;
+        // Grupo da contabilidade: ["2309508PC"], o município e os tipos de entidade dele que entram.
+        const doGrupo = new Map(grupo.map(texto => [texto.slice(0, 7), texto.slice(7)]));
+        const noGrupo = (c, tipo) => Boolean(doGrupo.get(c)?.includes(tipo));
         const nomeDe = c => formas.get(c)?.nome ?? atual?.nomes?.[c] ?? 'Município';
 
         function receber(novo) {
@@ -152,7 +155,7 @@ const SimTela = (() => {
             return aviso;
         }
 
-        function municipios() {
+        function todos() {
             const estado = new Map(Object.entries(atual?.municipios ?? {}).map(([c, texto]) => [c, entidades(texto)]));
             if (!automatica) return estado;
             for (const { codigo: c, tipo, em } of avisos) {
@@ -165,13 +168,19 @@ const SimTela = (() => {
             return estado;
         }
 
-        function ultimas(agora = Date.now()) {
+        // Com o grupo ligado, a tela inteira conta só as entidades dele.
+        function municipios(so = soGrupo) {
+            if (!so) return todos();
+            return new Map([...todos()].map(([c, itens]) => [c, itens.filter(({ tipo }) => noGrupo(c, tipo))]).filter(([, itens]) => itens.length));
+        }
+
+        function ultimas(agora = Date.now(), so = soGrupo) {
             const inicio = atual && automatica ? Date.parse(`${dia(agora).slice(0, 8)}01T00:00-03:00`) : Infinity;
             const vistas = new Set(), todas = [
                 ...avisos.filter(a => a.em >= inicio).map(a => ({ ...a, temHora: true, nome: a.codigo ? nomeDe(a.codigo) : a.municipio })),
                 ...(atual?.entregas ?? []).map(([c, tipo, s, temHora]) => ({ codigo: c, tipo, em: s * 1000, temHora: Boolean(temHora), nome: nomeDe(c) })),
             ];
-            return todas.filter(({ nome, tipo }) => !vistas.has(nome + tipo) && vistas.add(nome + tipo))
+            return todas.filter(({ codigo: c, tipo }) => !so || noGrupo(c, tipo)).filter(({ nome, tipo }) => !vistas.has(nome + tipo) && vistas.add(nome + tipo))
                 .sort((a, b) => b.em - a.em);
         }
 
@@ -183,7 +192,10 @@ const SimTela = (() => {
         }
 
         return {
-            receber, avisar, municipios, ultimas, pendentes, codigo, nomeDe,
+            receber, avisar, municipios, ultimas, pendentes, codigo, nomeDe, noGrupo,
+            // O botão só existe se o grupo tiver alguém que o painel acompanha.
+            get temGrupo() { return municipios(true).size > 0; },
+            get soGrupo() { return soGrupo; }, set soGrupo(sim) { soGrupo = sim; },
             get retrato() { return atual; },
             prazo: agora => atual && prazo(atual, diaDoPrazo, agora),
             titulo: () => atual ? `Entregas do SIM · ${meses[atual.mes - 1]} de ${atual.ano}` : 'Entregas do SIM',
@@ -219,7 +231,7 @@ const SimTela = (() => {
                 <div class="sim-mar"><strong class="sim-placar"></strong><p></p><div class="sim-total"><i></i></div></div>
                 <div class="sim-prazo"></div>
                 <div class="sim-legenda"></div>
-                <button type="button" class="sim-botao sim-alterna" data-faltam></button>
+                <div class="sim-botoes"><button type="button" class="sim-botao" data-faltam></button><button type="button" class="sim-botao" data-grupo hidden></button></div>
             </section>
             <section class="sim-listas"></section>
             <div class="sim-dica" hidden></div>
@@ -284,10 +296,12 @@ const SimTela = (() => {
             um('.sim-legenda').innerHTML = `<h2>${municipios.size} municípios</h2>`
                 + [['c', conta.c === 1 ? 'completo' : 'completos'], ['m', 'em parte'], ['n', 'sem envio']]
                     .map(([classe, rotulo]) => `${amostra(classe, listras)}<div><b>${conta[classe]}</b> ${rotulo}</div>`).join('')
-                + `${amostra('x')}<div class="sim-fraca"><b>${mapa.formas.size - [...municipios.keys()].filter(c => mapa.formas.has(c)).length}</b> não acompanhados</div>`;
-            const botao = um('.sim-alterna');
+                + `${amostra('x')}<div class="sim-fraca"><b>${mapa.formas.size - [...municipios.keys()].filter(c => mapa.formas.has(c)).length}</b> ${dados.soGrupo ? 'fora do grupo' : 'não acompanhados'}</div>`;
+            const botao = um('[data-faltam]'), grupo = um('[data-grupo]');
             botao.hidden = !conta.faltam;
             botao.textContent = pede ? 'Voltar às entregas' : 'Ver quem falta';
+            grupo.hidden = !dados.temGrupo;
+            grupo.textContent = dados.soGrupo ? 'Ver todas as entidades' : 'Ver só contabilidade';
             um('.sim-listas').innerHTML = pede && !aberto ? desenhaFaltam(municipios, conta)
                 : (aberto ? desenhaAberto(municipios.get(aberto), ultimas, agora) : desenhaEntregas(municipios, ultimas.slice(0, recentes), agora)) + desenhaRodape(conta, ultimas, agora);
         }
@@ -301,11 +315,14 @@ const SimTela = (() => {
             return `<div class="sim-destaque"${clicavel ? ` data-codigo="${codigo}"` : ''}>${recorte}<div><strong style="--letra:${Math.max(40, Math.min(66, Math.floor(1000 / nome.length)))}px">${escapa(nome)}</strong><p>${detalhe}</p></div></div>`;
         }
 
+        const selo = () => dados.soGrupo ? '<em class="sim-selo">Só contabilidade</em>' : '';
+
         function desenhaEntregas(municipios, ultimas, agora) {
-            const [nova, ...outras] = ultimas, titulo = '<div class="sim-bloco sim-chegaram"><h2>Últimas entregas</h2>';
+            const [nova, ...outras] = ultimas, titulo = `<div class="sim-bloco sim-chegaram"><h2>Últimas entregas${selo()}</h2>`;
             if (!nova) return `${titulo}<p>As entregas aparecem aqui assim que o robô avisar.</p></div>`;
-            const itens = municipios.get(nova.codigo), completo = itens?.length > 1 && situacao(itens) === 'c';
-            return `${titulo}${destaque(nova.codigo, nova.nome, `${tipos[nova.tipo].um}, ${quando(nova.em, nova.temHora, agora).replace(', ', ' às ')}${completo ? '<em>Município completo</em>' : ''}`, completo || itens?.length === 1 ? 'c' : 'm', true)}
+            // Município completo é com todas as entidades dele, também as de fora do grupo.
+            const itens = municipios.get(nova.codigo), inteiro = dados.municipios(false).get(nova.codigo), completo = inteiro?.length > 1 && situacao(inteiro) === 'c';
+            return `${titulo}${destaque(nova.codigo, nova.nome, `${tipos[nova.tipo].um}, ${quando(nova.em, nova.temHora, agora).replace(', ', ' às ')}${completo ? '<em>Município completo</em>' : ''}`, situacao(itens) === 'c' ? 'c' : 'm', true)}
                 <ul>${outras.map(e => `<li data-codigo="${e.codigo}"><b>${escapa(e.nome)}</b><span>${tipos[e.tipo].um}</span><time>${quando(e.em, e.temHora, agora)}</time></li>`).join('')}</ul></div>`;
         }
 
@@ -327,7 +344,7 @@ const SimTela = (() => {
             paginas = Math.max(1, Math.ceil(pendentes.length / porPagina)); pagina = (pagina + paginas) % paginas;
             const visiveis = fone ? pendentes : pendentes.slice(pagina * porPagina, (pagina + 1) * porPagina);
             const linhas = Math.min(porPagina / 2, Math.ceil(pendentes.length / 2));
-            return `<div class="sim-bloco sim-faltam"><header><div><h2>Quem ainda não enviou</h2>
+            return `<div class="sim-bloco sim-faltam"><header><div><h2>Quem ainda não enviou${selo()}</h2>
                     <p>${conta.faltam === 1 ? '1 entidade' : `${conta.faltam} entidades`} em ${pendentes.length === 1 ? '1 município' : `${pendentes.length} municípios`}</p></div>${paginas > 1 && !fone
                 ? `<div class="sim-paginas"><button type="button" class="sim-botao" data-pagina="-1" aria-label="Página anterior">‹</button><span>${pagina + 1} de ${paginas}</span><button type="button" class="sim-botao" data-pagina="1" aria-label="Próxima página">›</button></div>` : ''}</header>
                 <ul style="--linhas:${linhas}">${visiveis.map(p => `<li data-codigo="${p.codigo}">${amostra(p.situacao, listras)}<div><b>${escapa(p.nome)}</b><span>${p.faltam}</span></div></li>`).join('')}</ul></div>`;
@@ -347,7 +364,7 @@ const SimTela = (() => {
             const caixa = um('.sim-dica'), itens = codigo && dados.municipios().get(codigo);
             caixa.hidden = !codigo;
             if (!codigo) return;
-            caixa.innerHTML = `<b>${escapa(dados.nomeDe(codigo))}</b>${itens ? andamento(itens) : 'Não acompanhado'}`;
+            caixa.innerHTML = `<b>${escapa(dados.nomeDe(codigo))}</b>${itens ? andamento(itens) : dados.soGrupo && dados.municipios(false).has(codigo) ? 'Fora do grupo da contabilidade' : 'Não acompanhado'}`;
             const q = quadro.getBoundingClientRect(), esquerda = (x - q.left) / u + 20, topo = (y - q.top) / u + 22;
             caixa.style.left = `${Math.min(esquerda, W - caixa.offsetWidth - 12)}px`;
             caixa.style.top = `${topo + caixa.offsetHeight > H - 12 ? topo - caixa.offsetHeight - 40 : topo}px`;
@@ -391,7 +408,7 @@ const SimTela = (() => {
         const ultimas = dados.ultimas(agora), semEsta = ultimas.filter(e => !(e.codigo === aviso.codigo && e.tipo === aviso.tipo));
         const estados = [{ municipios: antes, ultimas: semEsta, agora }, { municipios: depois, ultimas, agora }];
         const forma = mapa.formas.get(aviso.codigo), nome = forma?.nome ?? aviso.municipio;
-        const faltam = (depois.get(aviso.codigo) ?? []).filter(item => !item.ok).map(item => tipos[item.tipo].falta);
+        const faltam = (dados.municipios(false).get(aviso.codigo) ?? []).filter(item => !item.ok).map(item => tipos[item.tipo].falta);
         // Sem a entrega confirmada nos dados, a cena não afirma nada sobre o resto do município.
         const resto = !entregue ? '' : !faltam.length ? 'Município completo' : `${faltam.length > 1 ? 'Faltam' : 'Falta'} ${lista(faltam)}`;
 
@@ -434,7 +451,7 @@ const SimTela = (() => {
         const total = Math.max(entrada + saida + 1, segundos) + (cobre ? 2 * abertura : 0);
         const fecha = total - saida - (cobre ? abertura : 0);
         const partes = [...camada.querySelectorAll('.sim-recado > *')];
-        const some = ['.sim-mar', '.sim-prazo', '.sim-legenda', '.sim-alterna'].map(tela.um), listas = tela.um('.sim-listas');
+        const some = ['.sim-mar', '.sim-prazo', '.sim-legenda', '.sim-botoes'].map(tela.um), listas = tela.um('.sim-listas');
         const chegou = entregue && ultimas[0]?.codigo === aviso.codigo && ultimas[0].tipo === aviso.tipo;
         let fase = 0;
 
@@ -502,6 +519,9 @@ const SimTela = (() => {
     /* opcoes: { mapa, diaDoPrazo, automatica, retrato, mascote: { video, imagem, reserva } } */
     function criar(opcoes) {
         const mapa = abreMapa(opcoes.mapa), dados = criaDados({ ...opcoes, mapa });
+        dados.soGrupo = Boolean(opcoes.soGrupo) && dados.temGrupo;
+        // Um alerta de quem está fora do grupo conta sobre todas as entidades.
+        const inteiros = Object.create(dados, { municipios: { value: () => dados.municipios(false) }, ultimas: { value: agora => dados.ultimas(agora, false) }, soGrupo: { value: false } });
         const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
         let tela = null, observador = null, viraPagina = null, cena = null, video = '', volta = 0;
 
@@ -518,6 +538,13 @@ const SimTela = (() => {
             if (tela.medida.fone) tela.um('.sim-listas').scrollIntoView({ block: 'start', behavior: reduzido.matches ? 'auto' : 'smooth' });
             else volta = setTimeout(mostra, segundosAberto * (tela.aberto ? 1 : 2) * 1000);
         }
+        // Fica como a pessoa deixou, sem voltar sozinha: é um painel para acompanhar.
+        function trocarGrupo() {
+            dados.soGrupo = !dados.soGrupo;
+            const { faltando } = tela;
+            desenhar(); mostra({ faltando });
+            opcoes.aoTrocarGrupo?.(dados.soGrupo);
+        }
         // As páginas de quem falta passam sozinhas.
         function virar() {
             clearInterval(viraPagina);
@@ -529,6 +556,7 @@ const SimTela = (() => {
                 tela.dica('');
                 if (passo) { tela.passar(+passo); mostra({ faltando }); virar(); tela.um(`[data-pagina="${passo}"]`)?.focus({ preventScroll: true }); }
                 else if (target.closest('[data-faltam]')) mostra({ faltando: !faltando });
+                else if (target.closest('[data-grupo]')) trocarGrupo();
                 else if (codigo) mostra({ aberto: codigo === aberto ? '' : codigo, faltando });
                 else if (target.closest('[data-fechar], .sim-mapa')) mostra({ faltando: faltando && Boolean(aberto) });
             });
@@ -575,7 +603,7 @@ const SimTela = (() => {
                 observador = new ResizeObserver(ajustar); observador.observe(tela.raiz);
                 ajustar();
             },
-            receber(retrato) { const mudou = dados.receber(retrato); if (mudou) desenhar(); return mudou; },
+            receber(retrato) { const mudou = dados.receber(retrato); if (!dados.temGrupo) dados.soGrupo = false; if (mudou) desenhar(); return mudou; },
             avisar(entrega) { const aviso = dados.avisar(entrega); if (!cena) desenhar(); return aviso; },
             desenhar,
             mostrar(visivel) {
@@ -589,7 +617,8 @@ const SimTela = (() => {
             alertar(palco, entrega, { segundos, cobre, aoTerminar }) {
                 mostra(); tela?.dica('');
                 const aviso = { ...dados.avisar(entrega), orgao: entrega.orgao };
-                const nova = criaCena(palco, dados, mapa, { aviso, segundos, cobre: cobre || !dados.retrato || tela?.medida.fone, parado: reduzido.matches, mascote });
+                const fora = dados.soGrupo && !dados.noGrupo(aviso.codigo, aviso.tipo);
+                const nova = criaCena(palco, fora ? inteiros : dados, mapa, { aviso, segundos, cobre: cobre || fora || !dados.retrato || tela?.medida.fone, parado: reduzido.matches, mascote });
                 cena = nova; desenhar();
                 const inicio = performance.now();
                 let quadros = 0;

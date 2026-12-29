@@ -6,7 +6,15 @@ let simModo = (() => { try { return localStorage.getItem(simModoKey) === 'origin
 let simErro = simTelaCfg.erro, simEsperando = simTelaCfg.configurado && !simErro;
 // Com a lista feita à mão, quem mantém a tela em dia é o robô.
 let simPeloRobo = Boolean(simTelaCfg.base);
-const simNova = SimTela.criar({ ...simTelaCfg, mapa: SIM_MAPA, mascote: { ...simTelaCfg.mascote, reserva: simAlertSettings.mascot } });
+// Só contabilidade ou todas as entidades: cada TV guarda a sua escolha.
+const simGrupoKey = 'monitor_ss_sim_grupo_v362';
+const simSoGrupo = (() => { try { return localStorage.getItem(simGrupoKey) === 'contabilidade'; } catch (e) { return false; } })();
+function simTrocouGrupo(so) {
+    try { localStorage.setItem(simGrupoKey, so ? 'contabilidade' : 'todas'); } catch (e) {}
+    renderCompactState();
+    log(`Tela do SIM: ${so ? 'só contabilidade' : 'todas as entidades'}`);
+}
+const simNova = SimTela.criar({ ...simTelaCfg, grupo: simAlertSettings.contabilidade ?? [], soGrupo: simSoGrupo, aoTrocarGrupo: simTrocouGrupo, mapa: SIM_MAPA, mascote: { ...simTelaCfg.mascote, reserva: simAlertSettings.mascot } });
 
 // Sem nenhuma leitura, a página original toma o lugar da tela nova. Com leitura antiga, a tela nova fica e diz desde quando está parada.
 const simNovaVisivel = () => simModo === 'novo' && (simNova.temDados || simEsperando);
@@ -58,7 +66,7 @@ function simFaixa() {
     const alerta = simNova.emCena, sim = simNaTela(), nova = sim && simNovaVisivel();
     if (!alerta && !sim) return false;
     if (alerta) compactPanelName.textContent = 'Nova entrega do SIM';
-    else if (nova) compactPanelName.textContent = simNova.dados.titulo();
+    else if (nova) compactPanelName.textContent = simNova.dados.titulo() + (simNova.dados.soGrupo ? ' · Só contabilidade' : '');
     const leitura = nova ? simLeitura() : sim && simModo === 'novo' ? { nivel: 'delayed', texto: simMotivo() } : null;
     compactPanelState.hidden = !leitura || !settings.showStatus;
     if (leitura) { compactPanelState.dataset.level = leitura.nivel; compactPanelState.textContent = leitura.texto; }

@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.62.0: botão "Ver só contabilidade" na tela do SIM, com o grupo lido da planilha nas Configurações.
 # 3.61.4: lista do SIM de 11/2026 com a leitura de 29/12, 07:43 (120 de 193).
 # 3.61.3: lista do SIM de 11/2026 atualizada pela API de Dados Abertos do TCE (117 de 193).
 # 3.61.2: senha provisória em uma janela na frente da tela de usuários; confirmações visíveis em qualquer ponto da página.
@@ -160,7 +161,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.61.4"
+APP_VERSION = "3.62.0"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -2971,6 +2972,7 @@ def sim_alerts_padrao():
         "title_template": "Nova entrega SIM confirmada",
         "partial_title_template": "SIM do município {municipio} parcialmente entregue",
         "deadline_title_template": "SIM do município {municipio} ainda não foi entregue",
+        "contabilidade": [],  # ["2309508PC"]: código do município e tipos de entidade com o sistema de contabilidade
     }
 
 
@@ -3012,6 +3014,7 @@ def normalizar_sim_alerts(raw):
         "title_template": _template("title_template"),
         "partial_title_template": _template("partial_title_template"),
         "deadline_title_template": _template("deadline_title_template"),
+        "contabilidade": sim_painel.normalizar_grupo(raw.get("contabilidade")),
     }
 
 
@@ -4549,6 +4552,38 @@ def _ler_entregas_sim(paineis, cfg, espera=0):
 
     retrato, erro = leitor.ler((painel["link"], *competencia), buscar, 0 if base else espera)
     return {"retrato": retrato or base, "erro": erro, "configurado": True, "base": not retrato and bool(base)}
+
+
+def _grupo_contabilidade(sim_alerts):
+    """Configurações > SIM: quem entra no botão "Ver só contabilidade" da tela do SIM."""
+    st.markdown("**Botão “Ver só contabilidade” na tela do SIM**")
+    st.caption("Envie a planilha de clientes e sistemas (.xlsx). Entram as prefeituras, câmaras e previdências marcadas na coluna CONT. A planilha não é guardada, só a lista de quem entra.")
+    planilha = st.file_uploader("Planilha de clientes e sistemas", type=["xlsx"], key="sim_planilha_contabilidade", max_upload_size=5)
+    acompanhadas = sim_painel.acompanhadas(sim_painel.lista_base(*_sim_api_competencia(sim_alerts)))
+    if planilha:
+        try:
+            na_planilha = sim_painel.contabilidade_da_planilha(planilha.getvalue())
+        except ValueError as erro:
+            st.error(f"{erro}. O grupo em uso não mudou.")
+            return
+        com_sistema = {entidade for entidade, tem in na_planilha.items() if tem}
+        sim_alerts["contabilidade"] = sim_painel.grupo_compacto(com_sistema)
+        sem_linha = sorted(f"{sim_painel.nome_municipio(codigo)} ({dict(P='prefeitura', C='câmara', I='previdência').get(tipo, 'outra')})" for codigo, tipo in acompanhadas - set(na_planilha))
+        if sem_linha:
+            st.warning("Sem linha com este nome na planilha, ficam fora do grupo: " + ", ".join(sem_linha) + ".")
+    grupo = sim_painel.abrir_grupo(sim_alerts["contabilidade"])
+    if not grupo:
+        st.info("Sem grupo definido, o botão não aparece na TV.")
+        return
+    na_tela = grupo & acompanhadas if acompanhadas else grupo
+    texto = f"{len(na_tela)} entidades em {len({codigo for codigo, _ in na_tela})} municípios"
+    if planilha:
+        st.success(f"Grupo lido: {texto}. Já está salvo: na TV, recarregue a página (F5) para o botão aparecer.")
+    else:
+        st.success(f"Grupo em uso: {texto}.")
+        if st.button("Retirar o grupo e o botão", key="sim_contabilidade_retirar"):
+            sim_alerts["contabilidade"] = []
+            st.rerun()
 
 
 def _iframe_policy_from_headers(headers, final_url=""):
@@ -8159,6 +8194,8 @@ if not st.session_state.iniciado:
                 elif manual_test.get("error"):
                     st.error(f"Teste da conexão com o SIM: {manual_test.get('error')}")
 
+            _grupo_contabilidade(sim_alerts)
+
             st.markdown("**Teste do alerta**")
             direct_test_key = f"_sim_direct_tests_v341_{active_profile_id}"
             if st.button("Testar com a última entrega do robô", icon=":material/play_circle:", use_container_width=True, key="sim_direct_test_last_v318"):
@@ -8347,6 +8384,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.62.0 – SIM só com a contabilidade (29/12/2026):** o botão **Ver só contabilidade**, na tela nova do SIM, mostra apenas as prefeituras, câmaras e previdências que têm o sistema de contabilidade: mapa, totais, últimas entregas e quem falta passam a contar só esse grupo. A escolha fica guardada em cada TV e o alerta continua valendo para todas as entidades. Para o botão aparecer, envie a planilha de clientes em **Configurações > Alerta de Nova Entrega SIM**.
+
                 **3.61.4 – Entregas do SIM em dia (29/12/2026):** a lista de 11/2026 foi refeita às 07:43 com os dados abertos do Tribunal de Contas: 120 de 193 entidades. Entram Câmara de Acaraú, Câmara de Coreaú e Prefeitura de Itapiúna, que chegaram com o robô desligado e por isso aparecem sem data.
 
                 **3.61.3 – Entregas do SIM em dia (28/12/2026):** a lista de 11/2026 foi refeita às 17:48 com os dados abertos do Tribunal de Contas: 117 de 193 entidades. Entram as que chegaram com o robô desligado. Quando a hora do envio não é conhecida, a entrega conta no mapa e nos totais, mas aparece sem data.
