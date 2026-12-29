@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.61.4: lista do SIM de 11/2026 com a leitura de 29/12, 07:43 (120 de 193).
 # 3.61.3: lista do SIM de 11/2026 atualizada pela API de Dados Abertos do TCE (117 de 193).
 # 3.61.2: senha provisória em uma janela na frente da tela de usuários; confirmações visíveis em qualquer ponto da página.
 # 3.61.1: tela do SIM com as cores da 3.60.1 (fundo azul) e a organização da 3.61.0.
@@ -159,7 +160,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.61.3"
+APP_VERSION = "3.61.4"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -8346,6 +8347,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.61.4 – Entregas do SIM em dia (29/12/2026):** a lista de 11/2026 foi refeita às 07:43 com os dados abertos do Tribunal de Contas: 120 de 193 entidades. Entram Câmara de Acaraú, Câmara de Coreaú e Prefeitura de Itapiúna, que chegaram com o robô desligado e por isso aparecem sem data.
+
                 **3.61.3 – Entregas do SIM em dia (28/12/2026):** a lista de 11/2026 foi refeita às 17:48 com os dados abertos do Tribunal de Contas: 117 de 193 entidades. Entram as que chegaram com o robô desligado. Quando a hora do envio não é conhecida, a entrega conta no mapa e nos totais, mas aparece sem data.
 
                 **3.61.2 – Senha provisória à vista (28/12/2026):** ao redefinir uma senha ou criar uma conta, a senha provisória abre em uma janela na frente da tela, com o botão **Copiar**. Antes ela aparecia no topo da página, longe do botão. As outras confirmações de **Usuários e permissões** também passam a aparecer em qualquer ponto da página.
