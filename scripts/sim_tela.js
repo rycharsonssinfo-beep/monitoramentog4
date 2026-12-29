@@ -378,6 +378,7 @@ const SimTela = (() => {
             botao.classList.toggle('sim-ligado', Boolean(dados.sistema));
             botao.setAttribute('aria-expanded', escolhendo);
             menu.hidden = !escolhendo;
+            raiz.classList.toggle('sim-escolhendo', escolhendo);
             if (!escolhendo) return;
             const foco = menu.contains(document.activeElement) ? document.activeElement.dataset.sistema : null;
             menu.innerHTML = [{ id: '', nome: 'Todas as entidades', municipios: dados.municipios('') }, ...sistemas].map(({ id, nome, municipios }) => {

@@ -105,6 +105,7 @@
 .sim-escolhe [aria-expanded="true"] svg { transform: rotate(180deg); }
 .sim-botoes .sim-ligado { border-color: #fff; background: #fff; color: var(--tinta); }
 .sim-menu { position: absolute; z-index: 3; right: 0; bottom: calc(100% + 8px); width: 424px; padding: 8px; border-radius: 12px; background: #fff; box-shadow: 0 10px 34px rgb(2 10 26 / .5); }
+.sim-escolhendo .sim-legenda { visibility: hidden; }     /* fica quase toda atrás da lista */
 .sim-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; min-height: 52px; padding: 11px 14px; border: 0; border-radius: 8px; background: none; color: var(--tinta); font: 600 23px/1.25 Inter, "Segoe UI", system-ui, sans-serif; text-align: left; cursor: pointer; }
 .sim-menu b { font-weight: 600; }
 .sim-menu span { font-size: 20px; font-weight: 500; color: var(--tinta-2); white-space: nowrap; }
