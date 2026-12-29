@@ -141,8 +141,11 @@
 /* Quem falta: só pelo botão */
 .sim-faltam header { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .sim-faltam header p { margin-top: 4px; font-size: 24px; color: var(--tinta-2); }
-.sim-paginas { flex: none; display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 500; color: var(--tinta-2); }
-.sim-paginas .sim-botao { width: 56px; padding: 0 0 4px; font-size: 32px; line-height: 1; }
+.sim-paginas { flex: none; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 500; color: var(--tinta-2); }
+.sim-paginas .sim-botao { width: 52px; padding: 0 0 4px; font-size: 32px; line-height: 1; }
+.sim-paginas .sim-pausa { display: grid; place-items: center; padding: 0; }
+.sim-paginas .sim-pausa svg { width: 24px; height: 24px; fill: currentColor; }
+.sim-paginas .sim-pausa[aria-pressed="true"] { border-color: var(--tinta); background: var(--tinta); color: #fff; }
 .sim-faltam ul { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--linhas, 14), minmax(0, 66px)); column-gap: 40px; margin-top: 20px; }
 .sim-faltam li { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 14px; align-items: center; }
 .sim-faltam li svg { width: 24px; height: 24px; }

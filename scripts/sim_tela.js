@@ -22,7 +22,8 @@ const SimTela = (() => {
 
     const porPagina = 28;            // quem falta, em duas colunas
     const segundosPorPagina = 8;
-    const segundosAberto = 30;       // município aberto; a lista de quem falta fica o dobro
+    const segundosAberto = 30;       // município aberto; quem falta fica até alguém fechar
+    const semUso = 60e3;             // depois disso, a lista aberta não segura mais o rodízio dos painéis
     const recentes = 9;              // uma em destaque e oito na lista
     const diasNoGrafico = 14;
     // A leitura do servidor é a cada minuto: até 5 min é normal, 15 min é parada.
@@ -240,7 +241,7 @@ const SimTela = (() => {
         const um = seletor => raiz.querySelector(seletor);
         const quadro = um('.sim-quadro'), formas = new Map([...raiz.querySelectorAll('[data-codigo]')].map(el => [el.dataset.codigo, el]));
         const nomes = new Map([...raiz.querySelectorAll('[data-nome]')].map(el => [el.dataset.nome, el]));
-        let pagina = 0, paginas = 1, u = 1, W = largura, H = altura, aberto = '', faltando = false, listras = '';
+        let pagina = 0, paginas = 1, u = 1, W = largura, H = altura, aberto = '', faltando = false, pausado = false, listras = '';
 
         // A tela é desenhada em 1920 × 1032 e ampliada ou reduzida para a TV; o que sobra vai para as listas.
         // No celular ela vira uma página que rola; o alerta, que não rola, só muda de formato com o aparelho em pé.
@@ -344,9 +345,9 @@ const SimTela = (() => {
             paginas = Math.max(1, Math.ceil(pendentes.length / porPagina)); pagina = (pagina + paginas) % paginas;
             const visiveis = fone ? pendentes : pendentes.slice(pagina * porPagina, (pagina + 1) * porPagina);
             const linhas = Math.min(porPagina / 2, Math.ceil(pendentes.length / 2));
-            return `<div class="sim-bloco sim-faltam"><header><div><h2>Quem ainda não enviou${selo()}</h2>
-                    <p>${conta.faltam === 1 ? '1 entidade' : `${conta.faltam} entidades`} em ${pendentes.length === 1 ? '1 município' : `${pendentes.length} municípios`}</p></div>${paginas > 1 && !fone
-                ? `<div class="sim-paginas"><button type="button" class="sim-botao" data-pagina="-1" aria-label="Página anterior">‹</button><span>${pagina + 1} de ${paginas}</span><button type="button" class="sim-botao" data-pagina="1" aria-label="Próxima página">›</button></div>` : ''}</header>
+            return `<div class="sim-bloco sim-faltam"><header><div><h2>Quem ainda não enviou</h2>
+                    <p>${conta.faltam === 1 ? '1 entidade' : `${conta.faltam} entidades`} em ${pendentes.length === 1 ? '1 município' : `${pendentes.length} municípios`}${selo()}</p></div>${paginas > 1 && !fone
+                ? `<div class="sim-paginas"><button type="button" class="sim-botao" data-pagina="-1" aria-label="Página anterior">‹</button><span>${pagina + 1} de ${paginas}</span><button type="button" class="sim-botao" data-pagina="1" aria-label="Próxima página">›</button><button type="button" class="sim-botao sim-pausa" data-pausa aria-pressed="${pausado}" aria-label="Pausar a troca de páginas" title="${pausado ? 'Continuar a troca de páginas' : 'Pausar a troca de páginas'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${pausado ? 'M7 4v16l13-8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'}"/></svg></button></div>` : ''}</header>
                 <ul style="--linhas:${linhas}">${visiveis.map(p => `<li data-codigo="${p.codigo}">${amostra(p.situacao, listras)}<div><b>${escapa(p.nome)}</b><span>${p.faltam}</span></div></li>`).join('')}</ul></div>`;
         }
 
@@ -373,7 +374,8 @@ const SimTela = (() => {
         return {
             raiz, um, medir, desenhar, dica,
             get aberto() { return aberto; }, set aberto(codigo) { aberto = codigo; },
-            get faltando() { return faltando; }, set faltando(sim) { faltando = sim; if (sim) pagina = 0; },
+            get faltando() { return faltando; }, set faltando(sim) { faltando = sim; if (sim) { pagina = 0; pausado = false; } },
+            get pausado() { return pausado; }, set pausado(sim) { pausado = sim; },
             passar(passo = 1) { pagina += passo; return paginas > 1; },
             get medida() { return { u, W, H, fone: raiz.classList.contains('sim-fone') }; },
         };
@@ -523,20 +525,25 @@ const SimTela = (() => {
         // Um alerta de quem está fora do grupo conta sobre todas as entidades.
         const inteiros = Object.create(dados, { municipios: { value: () => dados.municipios(false) }, ultimas: { value: agora => dados.ultimas(agora, false) }, soGrupo: { value: false } });
         const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
-        let tela = null, observador = null, viraPagina = null, cena = null, video = '', volta = 0;
+        let tela = null, observador = null, viraPagina = null, cena = null, video = '', volta = 0, mexeu = 0;
 
         const estado = () => { const agora = Date.now(); return { municipios: dados.municipios(), ultimas: dados.ultimas(agora), agora }; };
         const desenhar = () => tela?.desenhar(estado());
 
-        // Clique em um município, ou no botão de quem falta. Na TV, a tela volta sozinha às entregas; no celular, quando a pessoa quiser.
+        // Clique em um município, ou no botão de quem falta. Quem falta fica até alguém voltar; na TV, o município aberto fecha sozinho.
         function mostra({ aberto = '', faltando = false } = {}) {
-            clearTimeout(volta);
+            clearTimeout(volta); mexeu = Date.now();
             if (!tela || (!aberto && !faltando && !tela.aberto && !tela.faltando)) return;
             if (faltando !== tela.faltando) tela.faltando = faltando;
             tela.aberto = aberto; desenhar();
             if (!tela.aberto && !faltando) return;           // quem não é acompanhado não abre
             if (tela.medida.fone) tela.um('.sim-listas').scrollIntoView({ block: 'start', behavior: reduzido.matches ? 'auto' : 'smooth' });
-            else volta = setTimeout(mostra, segundosAberto * (tela.aberto ? 1 : 2) * 1000);
+            else if (tela.aberto) volta = setTimeout(mostra, segundosAberto * 1000, { faltando });
+        }
+        // Ao sair do painel ou com um alerta, só o município aberto fecha.
+        function fecharAberto() {
+            clearTimeout(volta);
+            if (tela?.aberto) { tela.aberto = ''; desenhar(); }
         }
         // Fica como a pessoa deixou, sem voltar sozinha: é um painel para acompanhar.
         function trocarGrupo() {
@@ -548,17 +555,18 @@ const SimTela = (() => {
         // As páginas de quem falta passam sozinhas.
         function virar() {
             clearInterval(viraPagina);
-            viraPagina = setInterval(() => { if (!cena && tela.faltando && !tela.aberto && tela.passar()) desenhar(); }, segundosPorPagina * 1000);
+            viraPagina = setInterval(() => { if (!cena && tela.faltando && !tela.pausado && !tela.aberto && tela.passar()) desenhar(); }, segundosPorPagina * 1000);
         }
         function ouvir(raiz) {
             raiz.addEventListener('click', ({ target }) => {
                 const codigo = target.closest('[data-codigo]')?.dataset.codigo, passo = target.closest('[data-pagina]')?.dataset.pagina, { aberto, faltando } = tela;
                 tela.dica('');
                 if (passo) { tela.passar(+passo); mostra({ faltando }); virar(); tela.um(`[data-pagina="${passo}"]`)?.focus({ preventScroll: true }); }
+                else if (target.closest('[data-pausa]')) { tela.pausado = !tela.pausado; mostra({ faltando }); virar(); tela.um('[data-pausa]')?.focus({ preventScroll: true }); }
                 else if (target.closest('[data-faltam]')) mostra({ faltando: !faltando });
                 else if (target.closest('[data-grupo]')) trocarGrupo();
                 else if (codigo) mostra({ aberto: codigo === aberto ? '' : codigo, faltando });
-                else if (target.closest('[data-fechar], .sim-mapa')) mostra({ faltando: faltando && Boolean(aberto) });
+                else if (target.closest('[data-fechar], .sim-mapa')) mostra({ faltando });
             });
             raiz.addEventListener('pointermove', ({ target, pointerType, clientX, clientY }) => {
                 const codigo = pointerType === 'mouse' && target.closest('.sim-estado [data-codigo]')?.dataset.codigo;
@@ -594,8 +602,8 @@ const SimTela = (() => {
             dados, buscarMascote,
             get temDados() { return Boolean(dados.retrato); },
             get emCena() { return Boolean(cena); },
-            // Com um alerta, um município ou a lista de quem falta na tela, o rodízio dos painéis espera.
-            get ocupada() { return Boolean(cena || tela?.aberto || tela?.faltando); },
+            // Com um alerta, um município ou a lista de quem falta em uso, o rodízio dos painéis espera.
+            get ocupada() { return Boolean(cena || tela?.aberto || (tela?.faltando && Date.now() - mexeu < semUso)); },
             montar(lugar) {
                 if (tela) return;
                 tela = criaTela(lugar, dados, mapa); ouvir(tela.raiz);
@@ -608,17 +616,17 @@ const SimTela = (() => {
             desenhar,
             mostrar(visivel) {
                 clearInterval(viraPagina);
-                if (!visivel) mostra();
+                if (!visivel) fecharAberto();
                 if (!visivel || !tela) return;
                 desenhar(); virar();
             },
             frescor: agora => dados.retrato ? frescor(dados.retrato.lido * 1000, agora) : { nivel: 'loading', texto: 'Buscando as entregas' },
             // Mostra o alerta sobre `palco` e avisa quando termina. `cobre`: outro painel está na tela.
             alertar(palco, entrega, { segundos, cobre, aoTerminar }) {
-                mostra(); tela?.dica('');
+                fecharAberto(); tela?.dica('');
                 const aviso = { ...dados.avisar(entrega), orgao: entrega.orgao };
                 const fora = dados.soGrupo && !dados.noGrupo(aviso.codigo, aviso.tipo);
-                const nova = criaCena(palco, fora ? inteiros : dados, mapa, { aviso, segundos, cobre: cobre || fora || !dados.retrato || tela?.medida.fone, parado: reduzido.matches, mascote });
+                const nova = criaCena(palco, fora ? inteiros : dados, mapa, { aviso, segundos, cobre: cobre || fora || tela?.faltando || !dados.retrato || tela?.medida.fone, parado: reduzido.matches, mascote });
                 cena = nova; desenhar();
                 const inicio = performance.now();
                 let quadros = 0;
