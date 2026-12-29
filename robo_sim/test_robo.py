@@ -174,6 +174,7 @@ class Regras(unittest.TestCase):
         self.assertFalse(self.m.robo.tce_parado())
         self.m.passa(6)
         antes = len(self.m.envios)
+        self.assertEqual(self.m.envios[-1]["status"], "sem_tce")
         self.m.passa(10)
         self.assertTrue(self.m.robo.visao()["tce"]["parado"])
         self.assertEqual(len(self.m.envios), antes)

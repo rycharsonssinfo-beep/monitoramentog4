@@ -31,7 +31,7 @@ from nucleo import (PARADA, Dia, Mes, anterior, carregar, com_traco, competencia
                     nome_do_mes)
 from tce import agora, chave, nome
 
-VERSAO = "2.0.0"
+VERSAO = "2.0.1"
 PASTA = Path(__file__).resolve().parent
 PORTA = 47616
 INTERVALO_DO_ANTERIOR = 300
@@ -73,6 +73,7 @@ class Robo:
         self.falha_tce = self.falha_painel = ""
         self.sem_painel_desde = None
         self.pode_alertar = None
+        self.disse_sem_tce = False
         self.aviso_de_parada = carregar(pasta / "parada.json", {}) or None
         self.avisou_parada = False
         self.acorda_leitor, self.acorda_painel = threading.Event(), threading.Event()
@@ -272,8 +273,13 @@ class Robo:
 
     def bater(self):
         """Envia e trata as recusas. O sinal só sai enquanto há leitura: a TV avisa quando ele falta por 5 minutos."""
-        if self.pausado or self.tce_parado() or not self.atuais()[0].lido:
+        if self.pausado or not self.atuais()[0].lido:
             return
+        if self.tce_parado():
+            if not self.disse_sem_tce:  # um último sinal, para a TV dizer que é o TCE, e não o robô
+                self.disse_sem_tce = self._despedir("sem_tce")
+            return
+        self.disse_sem_tce = False
         try:
             try:
                 resposta = self.publicar()
@@ -327,13 +333,15 @@ class Robo:
         self.acorda_leitor.set()
 
     def _despedir(self, status):
-        """Diz à TV que a leitura parou. Se não der, ela percebe pela falta do sinal."""
+        """Diz à TV que a leitura parou. Se não der, ela percebe pela falta do sinal. Devolve se conseguiu."""
         try:
             self.publicar(status)
+            return True
         except (painel.SemConexao, painel.Recusa):
             pass
         except Exception:
             log.exception("Falha ao avisar a parada")
+        return False
 
     def ajustar(self, nome_, valor):
         if nome_ == "windows":
