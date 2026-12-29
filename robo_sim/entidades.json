@@ -56,7 +56,6 @@
 {"codigo": "051", "ibge": "2304251", "municipio": "Cruz", "tipo": "Câmara", "unidades": [99]},
 {"codigo": "052", "ibge": "2304269", "municipio": "Dep. Irapuan Pinheiro", "tipo": "Prefeitura", "unidades": [6, 3, 5]},
 {"codigo": "053", "ibge": "2304277", "municipio": "Ereré", "tipo": "Câmara", "unidades": [99]},
-{"codigo": "054", "ibge": "2304285", "municipio": "Eusébio", "tipo": "Prefeitura", "unidades": [6, 10, 9]},
 {"codigo": "055", "ibge": "2304301", "municipio": "Farias Brito", "tipo": "Prefeitura", "unidades": [8, 1, 3]},
 {"codigo": "055", "ibge": "2304301", "municipio": "Farias Brito", "tipo": "Câmara", "unidades": [99]},
 {"codigo": "056", "ibge": "2304350", "municipio": "Forquilha", "tipo": "Prefeitura", "unidades": [5, 12, 2]},
