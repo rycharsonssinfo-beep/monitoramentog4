@@ -29,7 +29,7 @@ TIPOS = (
     ("P", r"prefeitura|^municipio\b|governo municipal|executivo"),
 )
 # Grafias do TCE e do robô que diferem das do mapa do IPECE.
-OUTRAS_GRAFIAS = {"itapage": "itapaje", "deputado irapuan pinheiro": "dep irapuan pinheiro"}
+OUTRAS_GRAFIAS = {"itapage": "itapaje", "deputado irapuan pinheiro": "dep irapuan pinheiro", "irapuan pinheiro": "dep irapuan pinheiro", "mosenhor tabosa": "monsenhor tabosa"}
 
 
 def sem_acento(texto):
@@ -217,7 +217,14 @@ def com_novidades(anterior, atual):
     return {**atual, "entregas": sorted(entregas, key=lambda e: -e[2])[:MAXIMO_DE_ENTREGAS]}
 
 
-# ---------- grupo da contabilidade ----------
+# ---------- quem usa cada sistema ----------
+# Os sistemas do botão "Por sistema" da tela do SIM, na ordem da lista: chave na configuração, nome e títulos da coluna na planilha.
+SISTEMAS = (
+    ("folha", "Folha", ("folha",)),
+    ("contabilidade", "Contabilidade", ("cont", "contabilidade")),
+    ("patrimonio", "Patrimônio", ("patr", "patrimonio")),
+    ("veiculos", "Veículos", ("vei", "veiculos")),
+)
 _XLSX = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _OUTRO_ESTADO = re.compile(r"\b(pe|pernambuco|rn|rio grande do norte|pb|paraiba|pi|piaui)$")
 
@@ -247,10 +254,10 @@ def _linhas_xlsx(arquivo):
             yield linhas
 
 
-def contabilidade_da_planilha(arquivo):
-    """{("2309508", "P"): True} para cada prefeitura, câmara e previdência do Ceará na planilha de clientes.
+def sistemas_da_planilha(arquivo):
+    """{"folha": {("2309508", "P"): True}} para cada prefeitura, câmara e previdência do Ceará na planilha de clientes.
 
-    A coluna com o título CONT diz quem tem a contabilidade. Uma entidade em duas linhas vale se uma delas tiver.
+    Só entram os sistemas com coluna na planilha. Uma entidade em duas linhas vale se uma delas tiver o sistema.
     """
     try:
         abas = list(_linhas_xlsx(arquivo))
@@ -258,14 +265,14 @@ def contabilidade_da_planilha(arquivo):
         raise ValueError("O arquivo não é uma planilha do Excel (.xlsx)") from erro
     for linhas in abas:
         titulos = linhas[0] if linhas else {}
-        coluna = next((letra for letra, texto in titulos.items() if sem_acento(texto) in ("cont", "contabilidade")), "")
-        if coluna:
+        colunas = {chave: letra for chave, _, nomes in SISTEMAS for letra, texto in titulos.items() if sem_acento(texto) in nomes}
+        if colunas:
             break
     else:
-        raise ValueError("Nenhuma aba tem a coluna CONT na primeira linha")
+        raise ValueError("Nenhuma aba tem as colunas FOLHA, CONT, PATR ou VEI na primeira linha")
     por_tamanho = sorted(((nome, codigo) for codigo, nome in _municipios().items()), key=lambda m: -len(m[0]))
     por_tamanho = [(grafia, codigo_municipio(nome=nome)) for grafia, nome in OUTRAS_GRAFIAS.items()] + por_tamanho
-    achadas = {}
+    achadas = {chave: {} for chave in colunas}
     for linha in linhas[1:]:
         nome = sem_acento(linha.get("A"))
         nome = re.sub(r"\bpm\b", "prefeitura", re.sub(r"\bcm\b", "camara", nome))
@@ -273,10 +280,11 @@ def contabilidade_da_planilha(arquivo):
         codigo = next((c for municipio, c in por_tamanho if f" {municipio} " in f" {nome} "), "")
         if tipo == "O" or not codigo or nome.startswith("total ") or _OUTRO_ESTADO.search(nome):
             continue
-        tem = linha.get(coluna, "") not in ("", "0")
-        achadas[codigo, tipo] = achadas.get((codigo, tipo), False) or tem
-    if not any(achadas.values()):
-        raise ValueError("Nenhuma prefeitura, câmara ou previdência do Ceará está marcada na coluna CONT")
+        for chave, coluna in colunas.items():
+            tem = linha.get(coluna, "") not in ("", "0")
+            achadas[chave][codigo, tipo] = achadas[chave].get((codigo, tipo), False) or tem
+    if not any(any(entidades.values()) for entidades in achadas.values()):
+        raise ValueError("Nenhuma prefeitura, câmara ou previdência do Ceará está marcada nas colunas dos sistemas")
     return achadas
 
 
@@ -295,6 +303,11 @@ def abrir_grupo(grupo):
 
 def normalizar_grupo(grupo):
     return [texto for texto in grupo if isinstance(texto, str) and re.fullmatch(r"23\d{5}[PCIO]{1,4}", texto)] if isinstance(grupo, list) else []
+
+
+def sistemas_da_tela(sim_alerts):
+    """Os sistemas com alguém na lista, no formato que a tela do SIM recebe."""
+    return [{"id": chave, "nome": nome, "entidades": sim_alerts[chave]} for chave, nome, _ in SISTEMAS if sim_alerts.get(chave)]
 
 
 def acompanhadas(retrato_):

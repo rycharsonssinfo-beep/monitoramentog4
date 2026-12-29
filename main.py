@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.66.0: na tela do SIM, o botão "Contabilidade" vira "Por sistema", com Folha, Contabilidade, Patrimônio e Veículos.
 # 3.65.1: a Prefeitura de Eusébio sai das entidades acompanhadas (192) e a legenda do SIM não encosta mais no prazo.
 # 3.65.0: comunicados da TV nos modelos Evento (data, horário e local em blocos) e Recado, com letras maiores.
 # 3.64.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão, avisa quando o robô para, destaca o município completo e lê os meses gravados pelo robô novo.
@@ -166,7 +167,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.65.1"
+APP_VERSION = "3.66.0"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -2977,7 +2978,8 @@ def sim_alerts_padrao():
         "title_template": "Nova entrega SIM confirmada",
         "partial_title_template": "SIM do município {municipio} parcialmente entregue",
         "deadline_title_template": "SIM do município {municipio} ainda não foi entregue",
-        "contabilidade": [],  # ["2309508PC"]: código do município e tipos de entidade com o sistema de contabilidade
+        # Quem usa cada sistema: ["2309508PC"], o código do município e os tipos de entidade.
+        **{chave: [] for chave, _, _ in sim_painel.SISTEMAS},
     }
 
 
@@ -3019,7 +3021,7 @@ def normalizar_sim_alerts(raw):
         "title_template": _template("title_template"),
         "partial_title_template": _template("partial_title_template"),
         "deadline_title_template": _template("deadline_title_template"),
-        "contabilidade": sim_painel.normalizar_grupo(raw.get("contabilidade")),
+        **{chave: sim_painel.normalizar_grupo(raw.get(chave)) for chave, _, _ in sim_painel.SISTEMAS},
     }
 
 
@@ -4581,35 +4583,41 @@ def _ler_entregas_sim(paineis, cfg, espera=0):
     return {"retrato": retrato or base, "anterior": anterior, "erro": erro, "configurado": True, "base": not retrato and bool(base)}
 
 
-def _grupo_contabilidade(sim_alerts):
-    """Configurações > SIM: quem entra no botão "Contabilidade" da tela do SIM."""
-    st.markdown("**Botão “Contabilidade” na tela do SIM**")
-    st.caption("Envie a planilha de clientes e sistemas (.xlsx). Entram as prefeituras, câmaras e previdências marcadas na coluna CONT. A planilha não é guardada, só a lista de quem entra.")
-    planilha = st.file_uploader("Planilha de clientes e sistemas", type=["xlsx"], key="sim_planilha_contabilidade", max_upload_size=5)
+def _sistemas_do_sim(sim_alerts):
+    """Configurações > SIM: quem entra em cada opção do botão "Por sistema" da tela do SIM."""
+    st.markdown("**Botão “Por sistema” na tela do SIM**")
+    st.caption("Envie a planilha de clientes e sistemas (.xlsx). Entram as prefeituras, câmaras e previdências marcadas nas colunas FOLHA, CONT, PATR e VEI. A planilha não é guardada, só a lista de quem usa cada sistema.")
+    planilha = st.file_uploader("Planilha de clientes e sistemas", type=["xlsx"], key="sim_planilha_sistemas", max_upload_size=5)
     acompanhadas = sim_painel.acompanhadas(sim_painel.lista_base(*_sim_api_competencia(sim_alerts)))
     if planilha:
         try:
-            na_planilha = sim_painel.contabilidade_da_planilha(planilha.getvalue())
+            na_planilha = sim_painel.sistemas_da_planilha(planilha.getvalue())
         except ValueError as erro:
-            st.error(f"{erro}. O grupo em uso não mudou.")
+            st.error(f"{erro}. As listas em uso não mudaram.")
             return
-        com_sistema = {entidade for entidade, tem in na_planilha.items() if tem}
-        sim_alerts["contabilidade"] = sim_painel.grupo_compacto(com_sistema)
-        sem_linha = sorted(f"{sim_painel.nome_municipio(codigo)} ({dict(P='prefeitura', C='câmara', I='previdência').get(tipo, 'outra')})" for codigo, tipo in acompanhadas - set(na_planilha))
+        for chave, entidades in na_planilha.items():
+            sim_alerts[chave] = sim_painel.grupo_compacto({entidade for entidade, tem in entidades.items() if tem})
+        sem_coluna = [nome for chave, nome, _ in sim_painel.SISTEMAS if chave not in na_planilha]
+        if sem_coluna:
+            st.warning("Sem coluna na planilha, a lista anterior continua valendo: " + ", ".join(sem_coluna) + ".")
+        sem_linha = sorted(f"{sim_painel.nome_municipio(codigo)} ({dict(P='prefeitura', C='câmara', I='previdência').get(tipo, 'outra')})" for codigo, tipo in acompanhadas - set().union(*na_planilha.values()))
         if sem_linha:
-            st.warning("Sem linha com este nome na planilha, ficam fora do grupo: " + ", ".join(sem_linha) + ".")
-    grupo = sim_painel.abrir_grupo(sim_alerts["contabilidade"])
-    if not grupo:
-        st.info("Sem grupo definido, o botão não aparece na TV.")
+            st.warning("Sem linha com este nome na planilha, ficam fora de todos os sistemas: " + ", ".join(sem_linha) + ".")
+    em_uso = []
+    for item in sim_painel.sistemas_da_tela(sim_alerts):
+        entidades = sim_painel.abrir_grupo(item["entidades"])
+        em_uso.append(f"{item['nome']}, {len(entidades & acompanhadas if acompanhadas else entidades)}")
+    if not em_uso:
+        st.info("Sem nenhuma lista, o botão não aparece na TV.")
         return
-    na_tela = grupo & acompanhadas if acompanhadas else grupo
-    texto = f"{len(na_tela)} entidades em {len({codigo for codigo, _ in na_tela})} municípios"
+    texto = "Entidades por sistema: " + "; ".join(em_uso)
     if planilha:
-        st.success(f"Grupo lido: {texto}. Já está salvo: na TV, recarregue a página (F5) para o botão aparecer.")
+        st.success(f"{texto}. Já está salvo: na TV, recarregue a página (F5) para valer.")
     else:
-        st.success(f"Grupo em uso: {texto}.")
-        if st.button("Retirar o grupo e o botão", key="sim_contabilidade_retirar"):
-            sim_alerts["contabilidade"] = []
+        st.success(f"{texto}.")
+        if st.button("Retirar as listas e o botão", key="sim_sistemas_retirar"):
+            for chave, _, _ in sim_painel.SISTEMAS:
+                sim_alerts[chave] = []
             st.rerun()
 
 
@@ -8266,7 +8274,7 @@ if not st.session_state.iniciado:
                 elif manual_test.get("error"):
                     st.error(f"Teste da conexão com o SIM: {manual_test.get('error')}")
 
-            _grupo_contabilidade(sim_alerts)
+            _sistemas_do_sim(sim_alerts)
 
             st.markdown("**Teste do alerta**")
             direct_test_key = f"_sim_direct_tests_v341_{active_profile_id}"
@@ -8456,6 +8464,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.66.0 – SIM por sistema (29/12/2026):** na tela nova do SIM, o botão **Contabilidade** virou **Por sistema**. Ele abre a lista com **Folha**, **Contabilidade**, **Patrimônio** e **Veículos**, cada um com quantos já enviaram, e a tela inteira passa a contar só quem usa o sistema escolhido. **Todas as entidades** volta ao normal. As listas vêm da planilha de clientes, enviada em **Configurações > Alerta de Nova Entrega SIM**.
+
                 **3.65.1 – SIM sem Eusébio (29/12/2026):** a Prefeitura de Eusébio não é mais acompanhada: o total passa de 193 para 192 entidades, em 109 municípios. Na tela com três botões, a legenda não encosta mais no prazo.
 
                 **3.65.0 – Comunicados Evento e Recado (29/12/2026):** ao enviar um comunicado, escolha o modelo. No **Evento**, o assunto é o título, e a data, o horário e o local aparecem em blocos grandes; o dia da semana é preenchido sozinho. O **Recado** é para avisos sem data. As letras são maiores e diminuem só o necessário para o texto caber na TV. O formulário agora abre vazio. Comunicados antigos continuam no formato em que foram enviados.
@@ -9009,6 +9019,7 @@ else:
         "simTela": {
             **(_ler_entregas_sim(paineis_ativos, sim_poll_cfg) if entregas_sim["configurado"] else entregas_sim),
             "diaDoPrazo": SIM_DIA_DO_PRAZO,
+            "sistemas": sim_painel.sistemas_da_tela(sim_poll_cfg),
             "automatica": sim_poll_cfg["competence_mode"] != "manual",
             "mascote": {
                 "video": f"app/static/sim-mascote.webm?v={APP_VERSION}",
