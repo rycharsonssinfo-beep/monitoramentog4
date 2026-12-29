@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robô do SIM</title>
+<link rel="icon" href="/robo.ico?s=__SENHA__">
+<style>
+:root { --marinho: #0b2347; --marinho2: #143460; --verde: #1fb4c1; --verde-escuro: #0e8a97; --acao: #0c5f73; --amarelo: #ffbf3c; --claro: #eaf1f8; --suave: #4a6180; --linha: #d9e4ef; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #fff; color: var(--marinho); font: 16px/1.4 Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+h1, h2, p, ul { margin: 0; }
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--verde-escuro); outline-offset: 2px; }
+header :focus-visible { outline-color: #fff; }
+.bt { min-height: 44px; padding: 0 18px; border-radius: 8px; font-size: 15px; font-weight: 600; border: 1px solid #9fb4cd; background: #fff; color: var(--marinho); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.bt:hover { background: var(--claro); }
+.bt:disabled { opacity: .5; cursor: default; }
+header { background: var(--marinho); color: #fff; padding: 28px 32px 24px; display: flex; flex-direction: column; gap: 26px; }
+header .bt { border-color: #7f9ac4; background: transparent; color: #fff; }
+header .bt:hover:enabled { background: var(--marinho2); }
+header .bt.forte, header .bt.forte:hover:enabled { border: 0; background: var(--verde); color: var(--marinho); }
+.estado { display: flex; flex-wrap: wrap; gap: 24px 32px; align-items: center; }
+.estado > div:first-child { flex: 999 1 380px; min-width: 0; display: flex; gap: 18px; align-items: flex-start; }
+.estado svg { flex: none; margin-top: 2px; }
+h1 { font-size: 32px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; }
+#detalhe { margin-top: 6px; color: #d3deee; max-width: 38em; }
+#andar { margin-top: 12px; height: 6px; width: min(420px, 100%); border-radius: 3px; background: #43649a; overflow: hidden; }
+#andar i { display: block; height: 6px; background: var(--verde); transition: width .8s linear; }
+.botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.dia { display: flex; flex-direction: column; gap: 8px; }
+.dia > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; font-size: 15px; }
+#resumoDia { font-weight: 600; }
+#resumoParadas { color: #d3deee; }
+#faixa { position: relative; height: 40px; background: var(--marinho2); border-radius: 4px; overflow: hidden; }
+#faixa i { position: absolute; top: 0; bottom: 0; background: var(--verde); }
+#faixa i.parado { background: repeating-linear-gradient(135deg, #ffbf3c 0 5px, #143460 5px 10px); }
+#faixa b { position: absolute; top: 6px; bottom: 6px; width: 3px; margin-left: -1px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px var(--marinho); }
+.horas { display: flex; justify-content: space-between; font-size: 13px; color: #b9c8de; }
+.aviso { background: #fff3d6; color: #4f3400; padding: 14px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; font-size: 15px; }
+.aviso p { flex: 999 1 380px; }
+.aviso .bt { border-color: #a07a26; background: transparent; color: #4f3400; }
+.barra { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; padding: 0 32px; border-bottom: 1px solid var(--linha); }
+nav { display: flex; gap: 24px; flex: 1; }
+nav button { min-height: 52px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--suave); font-weight: 600; }
+nav button[aria-current=page] { color: var(--marinho); border-bottom-color: var(--verde-escuro); }
+.barra img { height: 30px; width: auto; }
+main { flex: 1; padding: 24px 32px 32px; }
+h2 { font-size: 20px; font-weight: 700; }
+h2::first-letter { text-transform: uppercase; }
+.hoje { display: flex; flex-wrap: wrap; gap: 32px 48px; }
+.hoje > section:first-child { flex: 999 1 460px; min-width: 0; }
+.hoje > section:last-child { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.nota { color: var(--suave); max-width: 34em; }
+#chegadas { padding: 0; list-style: none; margin-top: 6px; }
+#chegadas li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 11px 12px; margin: 0 -12px; border-bottom: 1px solid #e3ebf4; }
+#chegadas li.nova { background: #dff3f4; }
+#chegadas li > span:nth-child(1) { flex: 1 1 200px; font-size: 17px; }
+#chegadas strong { font-weight: 600; }
+#chegadas small { color: var(--suave); font-size: 15px; }
+#chegadas li > span:nth-child(2) { flex: 0 0 140px; font-size: 14px; color: var(--suave); }
+#chegadas li > span.espera { color: #8a5200; }
+#chegadas li > time { flex: 0 0 112px; margin-left: auto; white-space: nowrap; text-align: right; font-size: 15px; }
+.total { margin-top: 6px; color: var(--suave); }
+.total strong { font-size: 40px; line-height: 1.1; color: var(--marinho); letter-spacing: -.02em; }
+.tipo { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.tipo > div:first-child { display: flex; justify-content: space-between; }
+.trilho { height: 8px; border-radius: 4px; background: #d3deea; overflow: hidden; }
+.trilho i { display: block; height: 8px; background: var(--verde-escuro); }
+#tipos { display: flex; flex-direction: column; gap: 18px; }
+.ligacoes { font-size: 15px; color: var(--suave); display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--linha); padding-top: 16px; }
+.bom { color: #0a6c77; } .ruim { color: #8a5200; }
+.filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+.grupo { display: flex; flex-wrap: wrap; gap: 8px; }
+.grupo button { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #9fb4cd; background: #fff; color: var(--marinho); font-size: 15px; font-weight: 600; }
+.grupo button[aria-pressed=true] { background: var(--marinho); color: #fff; border-color: var(--marinho); }
+#busca { flex: 1 1 240px; min-height: 44px; border: 1px solid #7189a8; border-radius: 8px; padding: 0 14px; font: inherit; color: var(--marinho); background: #fff; }
+.tabela { overflow: auto; max-height: max(420px, calc(100vh - 470px)); border: 1px solid var(--linha); border-radius: 8px; }
+table { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 0; font-size: 15px; text-align: left; }
+th, td { padding: 11px 16px; font-weight: 400; }
+thead th { position: sticky; top: 0; background: var(--claro); font-weight: 600; }
+tbody th, tbody td { border-top: 1px solid #e3ebf4; }
+tbody th { font-weight: 600; }
+td.sim { color: #0a6c77; font-weight: 600; } td.nao, td.quando { color: var(--suave); }
+.ajuste { max-width: 760px; display: flex; gap: 24px; align-items: center; padding: 14px 0; border-bottom: 1px solid #e3ebf4; }
+.ajuste > div { flex: 1; min-width: 0; }
+.ajuste strong, .ajuste label { font-weight: 600; }
+.ajuste p { margin-top: 2px; font-size: 15px; color: var(--suave); }
+.chave { flex: none; width: 60px; height: 44px; padding: 8px 4px; border: 0; background: transparent; }
+.chave span { display: flex; width: 52px; height: 28px; padding: 4px; border-radius: 14px; background: #6f859f; }
+.chave span::after { content: ''; width: 20px; height: 20px; border-radius: 10px; background: #fff; transition: transform .15s; }
+.chave[aria-checked=true] span { background: var(--acao); }
+.chave[aria-checked=true] span::after { transform: translateX(24px); }
+select { min-height: 44px; min-width: 150px; border: 1px solid #7189a8; border-radius: 8px; padding: 0 12px; font: inherit; color: var(--marinho); background: #fff; }
+#desligado { flex: 1; background: var(--marinho2); color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; padding: 48px 24px; text-align: center; min-height: 100vh; }
+#desligado p:first-child { font-size: 24px; font-weight: 700; }
+#desligado p:last-child { color: #d3deee; max-width: 34em; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 560px) { header, main { padding-left: 16px; padding-right: 16px; } .barra, .aviso { padding-left: 16px; padding-right: 16px; } h1 { font-size: 26px; } }
+</style>
+</head>
+<body>
+<div id="desligado" hidden><p id="desligadoTitulo"></p><p id="desligadoTexto"></p></div>
+<div id="tudo" style="display:contents">
+<header>
+  <div class="estado">
+    <div>
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle id="cor" cx="22" cy="22" r="22" fill="#7f9ac4"></circle><path id="icone" stroke="#0b2347" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"></path></svg>
+      <div style="min-width:0;flex:1"><h1 id="titulo">Abrindo</h1><p id="detalhe"></p><div id="andar" hidden><i></i></div></div>
+    </div>
+    <div class="botoes"><button class="bt forte" id="btLer" data-acao="ler">Ler agora</button><button class="bt" id="btPausar" data-acao="pausar">Pausar</button></div>
+  </div>
+  <div class="dia">
+    <div><span id="resumoDia"></span><span id="resumoParadas"></span></div>
+    <div id="faixa" role="img"></div>
+    <div class="horas" aria-hidden="true"><span>7h</span><span>9h</span><span>11h</span><span>13h</span><span>15h</span><span>17h</span><span>19h</span></div>
+  </div>
+</header>
+<div class="aviso" id="aviso" role="status" hidden><p><strong id="avisoForte"></strong> <span id="avisoTexto"></span></p><button class="bt" id="btEntendi" data-acao="entendi">Entendi</button></div>
+<div class="barra">
+  <nav aria-label="Seções"><button data-tela="hoje">Hoje</button><button data-tela="entidades">Entidades</button><button data-tela="ajustes">Ajustes</button></nav>
+  <img src="/logo.png?s=__SENHA__" alt="Grupo S&amp;S">
+</div>
+<main>
+  <div id="hoje" class="hoje">
+    <section><h2>Chegaram hoje</h2><p id="semEntregas" class="nota" style="margin-top:14px">Nenhuma entrega nova por enquanto. O que já estava no TCE antes da primeira leitura fica na lista de entidades, sem alerta na TV.</p><ul id="chegadas"></ul></section>
+    <section>
+      <div><h2 id="mes"></h2><p class="total"><strong id="total"></strong> <span id="deTotal"></span></p></div>
+      <div id="tipos"></div>
+      <button class="bt" data-tela="entidades" data-mes="0">Ver todas as entidades</button>
+      <button class="bt" data-tela="entidades" data-mes="1" id="verAnterior"></button>
+      <div class="ligacoes"><span>TCE: <strong id="txtTce"></strong></span><span>Painel: <strong id="txtPainel"></strong></span><span>Alertas na TV: <strong id="txtTv"></strong></span></div>
+    </section>
+  </div>
+  <div id="entidades" hidden>
+    <div class="filtros"><div class="grupo" role="group" aria-label="Mês" id="meses"></div><span id="leituraDoMes" class="nota" style="font-size:15px"></span></div>
+    <div class="filtros"><input id="busca" type="search" placeholder="Buscar município" aria-label="Buscar município" autocomplete="off"><div class="grupo" role="group" aria-label="Situação" id="situacoes"></div><a class="bt" id="planilha" download>Salvar planilha</a></div>
+    <p id="nadaAchado" class="nota" hidden>Nenhuma entidade com esse nome nesta situação. Confira a grafia ou escolha Todas.</p>
+    <div class="tabela" id="tabela" tabindex="0" role="region" aria-label="Lista de entidades"><table><thead><tr><th scope="col" style="width:34%">Município</th><th scope="col" style="width:18%">Entidade</th><th scope="col" style="width:18%">Situação</th><th scope="col" style="width:30%">Visto pelo robô</th></tr></thead><tbody id="linhas"></tbody></table></div>
+  </div>
+  <div id="ajustes" hidden>
+    <div id="chaves"></div>
+    <div class="ajuste"><div><label for="intervalo">Ler o TCE a cada</label><p>O mês anterior é lido a cada 5 minutos, só para quem ainda não enviou.</p></div><select id="intervalo"><option value="2">2 minutos</option><option value="5">5 minutos</option><option value="10">10 minutos</option></select></div>
+    <div class="ajuste" style="border:0"><div><strong>Desligar o robô</strong><p>O que chegar enquanto ele estiver desligado entra no painel quando você abrir de novo, sem alerta na TV.</p></div><button class="bt" data-acao="desligar">Desligar o robô</button></div>
+    <p class="nota" id="versao" style="font-size:14px"></p>
+  </div>
+</main>
+</div>
+<script>
+const SENHA = '__SENHA__', $ = id => document.getElementById(id);
+const PLURAL = { Prefeitura: 'Prefeituras', 'Câmara': 'Câmaras', 'Previdência': 'Previdências' };
+const VERDE = '#1fb4c1', AMARELO = '#ffbf3c', CERTO = 'M13 23l6 6 12-13', ALERTA = 'M22 11v13M22 32v.1', PAUSA = 'M17 14v16M27 14v16';
+const tela = { nome: 'hoje', mes: 0, filtro: 'todas' };
+let v = null, chegouEm = 0, conhecidas = null, novas = new Map();
+
+const escapa = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const limpo = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const hm = t => t.slice(11, 16), dia = t => t.slice(0, 10);
+const quando = t => dia(t) === dia(v.agora) ? `às ${hm(t)}` : `em ${t.slice(8, 10)}/${t.slice(5, 7)}, às ${hm(t)}`;
+const texto = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+const html = (id, t) => { const e = $(id); if (e.montado !== t) { e.innerHTML = t; e.montado = t; } };
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const pede = (acao, corpo) => fetch('/' + acao, { method: 'POST', headers: { 'X-Robo': SENHA }, body: JSON.stringify(corpo ?? {}) }).catch(() => {});
+
+function cabecalho() {
+    const [mes] = v.meses, tce = v.tce.parado, semPainel = v.painel.falha && !v.pausado;
+    const falta = Math.max(0, v.falta - Math.round((Date.now() - chegouEm) / 1000));
+    const emQuanto = falta >= 60 ? `${Math.floor(falta / 60)} min ${String(falta % 60).padStart(2, '0')} s` : `${falta} s`;
+    let titulo = 'Funcionando', cor = VERDE, icone = CERTO;
+    let detalhe = mes.lido ? `Última leitura ${quando(mes.lido)}. A próxima começa em ${emQuanto}.` : `A primeira leitura começa em ${emQuanto}.`;
+    if (v.lendo) {
+        const nomeMes = v.meses.find(m => m.id === v.lendo.competencia)?.nome ?? '';
+        titulo = v.lendo.primeira ? 'Fazendo a primeira leitura' : 'Lendo o TCE';
+        detalhe = `${nomeMes[0]?.toUpperCase() ?? ''}${nomeMes.slice(1)}: ${v.lendo.lidas} de ${plural(v.lendo.total, 'entidade conferida', 'entidades conferidas')}.${v.lendo.primeira ? ' As próximas leituras são mais rápidas.' : ''}`;
+    } else if (v.tce.falha && !tce) detalhe = `A última leitura ficou incompleta. Nova tentativa em ${emQuanto}.`;
+    if (semPainel) {
+        titulo = 'Sem conexão com o painel'; cor = AMARELO; icone = ALERTA;
+        if (!v.lendo) detalhe = `O TCE continua sendo lido.${mes.lido ? ` Última leitura ${quando(mes.lido)}.` : ''}`;
+    }
+    if (tce) {
+        titulo = 'O TCE não está respondendo'; cor = AMARELO; icone = ALERTA;
+        detalhe = v.lendo ? 'Tentando de novo agora.' : `${mes.lido ? `Última leitura completa ${quando(mes.lido)}. ` : ''}Nova tentativa em ${emQuanto}.`;
+    }
+    if (v.pausado) {
+        titulo = 'Pausado'; cor = AMARELO; icone = PAUSA;
+        detalhe = `Desde ${quando(v.pausado).replace('às', 'as')}. O que chegar agora entra no painel quando você retomar, sem alerta na TV.`;
+    }
+    texto('titulo', titulo); texto('detalhe', detalhe);
+    $('cor').setAttribute('fill', cor); $('icone').setAttribute('d', icone);
+    $('andar').hidden = !v.lendo; if (v.lendo) $('andar').firstChild.style.width = `${100 * v.lendo.lidas / v.lendo.total}%`;
+    $('btLer').disabled = !!v.lendo || !!v.pausado; texto('btLer', tce ? 'Tentar agora' : 'Ler agora');
+    texto('btPausar', v.pausado ? 'Retomar' : 'Pausar');
+
+    let forte = '', resto = '', fecha = false;
+    const nomes = l => l.length > 6 ? `${l.slice(0, 6).join(', ')} e mais ${l.length - 6}` : l.join(', ');
+    if (v.parada?.de) {
+        const p = v.parada, n = p.entregas.length;
+        forte = `O robô ficou sem ler ${dia(p.de) === dia(p.ate) ? `das ${hm(p.de)} às ${hm(p.ate)}` : `de ${quando(p.de).slice(3)} até ${quando(p.ate)}`}.`;
+        resto = n ? `${n === 1 ? '1 entrega chegou' : `${n} entregas chegaram`} nesse intervalo: ${nomes(p.entregas)}. ${n === 1 ? 'Ela entra' : 'Elas entram'} no painel sem alerta na TV.` : 'Nenhuma entrega chegou nesse intervalo.';
+        fecha = true;
+    }
+    if (semPainel) {
+        const recusa = /NAO_AUTORIZADO|function|HTTP 4/i.test(v.painel.falha);
+        forte = recusa ? 'O painel ainda não aceita este robô.' : v.painel.fila ? `${plural(v.painel.fila, 'entrega aguardando', 'entregas aguardando')} envio.` : 'O robô não consegue falar com o painel.';
+        resto = recusa ? 'Falta autorizar este computador no banco. As entregas continuam guardadas aqui.' : 'As entregas ficam guardadas e entram no painel quando a conexão voltar. Confira a internet deste computador.';
+        fecha = false;
+    }
+    if (tce) { forte = 'Nenhuma entrega se perde.'; resto = `Quando o TCE voltar, o que chegou nesse intervalo entra no painel, sem alerta na TV.${v.tce.falha ? ` Motivo: ${v.tce.falha}.` : ''}`; fecha = false; }
+    if (!forte && !v.ano_das_unidades) { forte = 'A lista de unidades do TCE é de 2026.'; resto = 'Ela precisa ser refeita para o exercício novo. Avise quem cuida do robô.'; }
+    $('aviso').hidden = !forte || !!v.pausado; texto('avisoForte', forte); texto('avisoTexto', resto); $('btEntendi').hidden = !fecha;
+}
+
+function faixa() {
+    const minuto = t => +t.slice(11, 13) * 60 + +t.slice(14, 16) + +t.slice(17, 19) / 60;
+    const pos = m => Math.max(0, Math.min(100, (m - 420) / 7.2)), n = v.hoje.length, paradas = [];
+    const trechos = v.trechos.filter(([, ate]) => dia(ate) === dia(v.agora)).map(([de, ate]) => [dia(de) === dia(v.agora) ? minuto(de) : 0, minuto(ate), de, ate]);
+    let desenho = '';
+    trechos.forEach(([de, ate, , fim], i) => {
+        const proximo = trechos[i + 1], parado = v.pausado || v.tce.parado;
+        const ultimo = !proximo && !parado ? minuto(v.agora) : ate;
+        desenho += `<i style="left:${pos(de)}%;width:${Math.max(.35, pos(ultimo) - pos(de))}%"></i>`;
+        const volta = proximo?.[0] ?? (parado ? minuto(v.agora) : null);
+        if (volta !== null) {
+            desenho += `<i class="parado" style="left:${pos(ate)}%;width:${Math.max(.35, pos(volta) - pos(ate))}%"></i>`;
+            paradas.push(proximo ? `das ${hm(fim)} às ${hm(proximo[2])}` : `desde as ${hm(fim)}`);
+        }
+    });
+    desenho += v.hoje.map(e => `<b title="${escapa(`${e.t} de ${e.m}, ${e.h}`)}" style="left:${pos(minuto(e.em))}%"></b>`).join('');
+    html('faixa', desenho);
+    const resumo = `Hoje: ${n ? plural(n, 'entrega', 'entregas') : 'nenhuma entrega nova'}`;
+    const resto = !trechos.length ? 'Ainda sem leitura completa hoje' : paradas.length > 2 ? `${paradas.length} paradas hoje, a última ${paradas.at(-1)}` : paradas.length ? `Sem leitura ${paradas.join(' e ')}` : `Lendo desde ${hm(trechos[0][2])}, sem paradas`;
+    texto('resumoDia', resumo); texto('resumoParadas', resto); $('faixa').setAttribute('aria-label', `${resumo}. ${resto}.`);
+}
+
+function hoje() {
+    const [mes, antes] = v.meses, ids = v.hoje.map(e => e.em + e.m + e.t);
+    if (conhecidas) ids.filter(i => !conhecidas.has(i)).forEach(i => novas.set(i, Date.now()));
+    conhecidas = new Set(ids);
+    const acao = { tv: 'Alerta na TV', painel: 'Só no painel', fila: 'Aguardando envio' };
+    $('semEntregas').hidden = v.hoje.length > 0;
+    html('chegadas', v.hoje.map((e, i) => `<li class="${Date.now() - (novas.get(ids[i]) ?? 0) < 60000 ? 'nova' : ''}"><span><strong>${escapa(e.m)}</strong> <small>${escapa(e.t)}${e.mes === mes.id ? '' : `, ${antes.nome.split(' ')[0]}`}</small></span><span class="${e.alerta === 'fila' ? 'espera' : ''}">${acao[e.alerta] ?? ''}</span><time>${e.h}</time></li>`).join(''));
+    const conta = m => m.linhas.filter(l => l[2] === 1).length;
+    texto('mes', mes.nome); texto('total', String(conta(mes))); texto('deTotal', `de ${mes.linhas.length} enviaram`);
+    html('tipos', Object.entries(PLURAL).map(([tipo, nome]) => {
+        const todas = mes.linhas.filter(l => l[1] === tipo), sim = todas.filter(l => l[2] === 1).length;
+        return `<div class="tipo"><div><span>${nome}</span><span><strong>${sim}</strong> de ${todas.length}</span></div><div class="trilho" aria-hidden="true"><i style="width:${100 * sim / todas.length}%"></i></div></div>`;
+    }).join(''));
+    const devem = antes.linhas.filter(l => l[2] === 0).length, nomeAntes = antes.nome.split(' ')[0];
+    texto('verAnterior', !antes.completo ? `Ver ${nomeAntes}` : devem ? `Ver ${nomeAntes}: ${devem === 1 ? 'falta 1' : `faltam ${devem}`}` : `Ver ${nomeAntes}: todas enviaram`);
+    const estado = (id, t, bom) => { texto(id, t); $(id).className = bom ? 'bom' : 'ruim'; };
+    estado('txtTce', v.tce.parado ? 'sem resposta' : mes.lido ? 'respondendo' : 'primeira leitura', !v.tce.parado);
+    estado('txtPainel', v.painel.falha ? 'sem conexão' : v.pausado ? 'em pausa' : mes.completo ? 'recebendo' : 'aguardando a primeira leitura', !v.painel.falha);
+    const motivo = { MONITOR_OCUPADO: 'saindo pelo robô antigo', ALERTAS_NAO_LIBERADOS: 'ainda não liberados' }[v.pode_alertar];
+    estado('txtTv', !v.ajustes.tv ? 'desligados' : motivo ?? 'ligados', v.ajustes.tv && !motivo);
+}
+
+function entidades() {
+    const mes = v.meses[tela.mes], busca = limpo($('busca').value.trim());
+    html('meses', v.meses.map((m, i) => `<button data-mes="${i}" aria-pressed="${i === tela.mes}">${m.nome[0].toUpperCase()}${m.nome.slice(1)}</button>`).join(''));
+    texto('leituraDoMes', mes.lido ? `Última leitura ${quando(mes.lido)}` : 'Ainda não lido');
+    const sim = mes.linhas.filter(l => l[2] === 1).length;
+    html('situacoes', [['todas', 'Todas', mes.linhas.length], ['sim', 'Enviaram', sim], ['nao', 'Sem envio', mes.linhas.filter(l => l[2] === 0).length]].map(([k, nome, n]) => `<button data-filtro="${k}" aria-pressed="${k === tela.filtro}">${nome} (${n})</button>`).join(''));
+    const linhas = mes.linhas.filter(l => (tela.filtro === 'todas' || l[2] === (tela.filtro === 'sim' ? 1 : 0)) && limpo(l[0]).includes(busca))
+        .sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+    html('linhas', linhas.map(([m, t, s, q]) => `<tr><th scope="row">${escapa(m)}</th><td>${escapa(t)}</td><td class="${s === 1 ? 'sim' : 'nao'}">${s === 1 ? 'Enviou' : s === 0 ? 'Sem envio' : 'Ainda não lida'}</td><td class="quando">${escapa(q)}</td></tr>`).join(''));
+    $('nadaAchado').hidden = linhas.length > 0; $('tabela').hidden = !linhas.length;
+    $('planilha').href = `/planilha?mes=${mes.id}&s=${SENHA}`;
+}
+
+function ajustes() {
+    const lista = [
+        ['tv', 'Enviar alertas para a TV', v.pode_alertar === 'ALERTAS_NAO_LIBERADOS' ? 'Ainda não liberado: por enquanto, quem alerta é o robô antigo. As entregas continuam sendo registradas.' : v.pode_alertar === 'MONITOR_OCUPADO' ? 'O robô antigo está aberto e os alertas saem por ele. Feche o antigo para este assumir.' : 'Só um robô alerta por vez: enquanto o antigo estiver aberto, os alertas saem por ele.'],
+        ['windows', 'Abrir junto com o Windows', 'O robô volta sozinho quando o computador é ligado.'],
+        ['fundo', 'Continuar ligado ao fechar a janela', 'Ele fica ao lado do relógio do Windows.'],
+        ['aviso', 'Avisar neste computador a cada entrega', 'Mostra uma notificação do Windows, além do alerta na TV.'],
+        ['parou', 'Avisar quando o robô parar de ler', 'Depois de 10 minutos sem resposta do TCE ou do painel.']];
+    html('chaves', lista.map(([k, nome, t]) => `<div class="ajuste"><div><strong>${nome}</strong><p>${t}</p></div><button class="chave" role="switch" data-ajuste="${k}" aria-checked="${v.ajustes[k]}" aria-label="${nome}"><span></span></button></div>`).join(''));
+    if (document.activeElement !== $('intervalo')) $('intervalo').value = v.ajustes.intervalo;
+    texto('versao', `Versão ${v.versao}. Dados Abertos do TCE-CE, ${v.meses[0].linhas.length} entidades acompanhadas.`);
+}
+
+function desenha() {
+    if (!v) return;
+    cabecalho(); faixa(); hoje(); entidades(); ajustes();
+    for (const nome of ['hoje', 'entidades', 'ajustes']) $(nome).hidden = nome !== tela.nome;
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tela === tela.nome ? 'page' : 'false'));
+}
+
+addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const { acao, tela: nome, mes, filtro, ajuste } = b.dataset;
+    if (acao) { if (acao === 'ler' || acao === 'pausar') b.disabled = true; pede(acao).then(() => { b.disabled = false; }); }
+    if (nome) { tela.nome = nome; if (mes) tela.filtro = mes === '1' ? 'nao' : 'todas'; }
+    if (mes) tela.mes = +mes;
+    if (filtro) tela.filtro = filtro;
+    if (ajuste) { const valor = !v.ajustes[ajuste]; v.ajustes[ajuste] = valor; pede('ajuste', { nome: ajuste, valor }); }
+    const foco = Object.entries(b.dataset).map(([k, x]) => `[data-${k}="${x}"]`).join('');
+    desenha();
+    if (!b.isConnected) document.querySelector(foco)?.focus();
+});
+$('busca').addEventListener('input', desenha);
+$('intervalo').addEventListener('change', e => pede('ajuste', { nome: 'intervalo', valor: +e.target.value }));
+
+function fora(titulo, t) { texto('desligadoTitulo', titulo); texto('desligadoTexto', t); $('desligado').hidden = false; $('tudo').style.display = 'none'; }
+const fonte = new EventSource(`/estado?s=${SENHA}`);
+let caiu = null;
+fonte.onmessage = e => { v = JSON.parse(e.data); chegouEm = Date.now(); clearTimeout(caiu); caiu = null; $('desligado').hidden = true; $('tudo').style.display = 'contents'; desenha(); };
+fonte.addEventListener('fim', () => { fonte.close(); fora('O robô foi desligado', 'As entregas que chegarem agora entram no painel quando ele for aberto de novo, sem alerta na TV. Pode fechar esta janela.'); });
+fonte.onerror = () => { caiu ??= setTimeout(() => fora('O robô não está respondendo', 'Abra o robô de novo pelo atalho. Esta janela volta sozinha quando ele estiver ligado.'), 5000); };
+setInterval(() => { if (v) { cabecalho(); hoje(); } }, 1000);
+</script>
+</body>
+</html>

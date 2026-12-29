@@ -1,0 +1,26 @@
+ROBÔ DO SIM (API DE DADOS ABERTOS DO TCE-CE)
+
+Para abrir: dois cliques em ABRIR_ROBO.bat, ou no atalho "Robô do SIM".
+Fechar a janela não desliga o robô: ele fica ao lado do relógio do Windows.
+Para desligar: Ajustes > Desligar o robô, ou o botão direito no ícone ao lado do relógio.
+
+O QUE ELE FAZ
+- Lê o TCE a cada 2 minutos, só as nossas entidades. Não usa login nem o site da Consulta TCE.
+- Vira o mês sozinho no dia 1º e continua lendo o mês anterior, para os atrasados.
+- Entrega que chega com ele lendo: alerta na TV. Entrega que chegou com ele parado por mais de
+  10 minutos, ou em pausa: entra no painel, sem alerta.
+- Manda ao painel só o que muda e um sinal de vida por minuto.
+
+ENTIDADES
+A lista fica em entidades.json. As unidades gestoras são as de 2026: valem até a competência 12/2026.
+A partir de fevereiro de 2027 (competência 01/2027), confira as unidades do novo exercício.
+
+ARQUIVOS (pasta "dados")
+estado_AAAAMM.json  situação de cada entidade no mês
+ajustes.json        opções da janela
+chave.bin           chave deste computador para escrever no painel, protegida pelo Windows. Não copie.
+robo.log            registro do funcionamento
+
+Autorizar outro computador: "python robo.py --impressao" mostra a impressão da chave (não é a chave);
+ela é cadastrada no banco, na tabela monitor_sim_servico.robos.
+Testes: python -m unittest test_robo
