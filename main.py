@@ -119,6 +119,7 @@ from config_settings import (
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
 # 3.62.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão, avisa quando o robô para e destaca o município completo.
+# 3.61.4: lista do SIM de 11/2026 com a leitura de 29/12, 07:43 (120 de 193).
 # 3.61.3: lista do SIM de 11/2026 atualizada pela API de Dados Abertos do TCE (117 de 193).
 # 3.61.2: senha provisória em uma janela na frente da tela de usuários; confirmações visíveis em qualquer ponto da página.
 # 3.61.1: tela do SIM com as cores da 3.60.1 (fundo azul) e a organização da 3.61.0.
@@ -8353,6 +8354,8 @@ if not st.session_state.iniciado:
             st.markdown(
                 """
                 **3.62.0 – SIM: virada do mês, mês anterior e robô parado:** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito, quando o aviso do robô informa o mês. Se o robô parar ou perder o login, uma faixa vermelha diz desde quando não há leitura. O alerta destaca quando a última entidade fecha o município.
+
+                **3.61.4 – Entregas do SIM em dia (29/12/2026):** a lista de 11/2026 foi refeita às 07:43 com os dados abertos do Tribunal de Contas: 120 de 193 entidades. Entram Câmara de Acaraú, Câmara de Coreaú e Prefeitura de Itapiúna, que chegaram com o robô desligado e por isso aparecem sem data.
 
                 **3.61.3 – Entregas do SIM em dia (28/12/2026):** a lista de 11/2026 foi refeita às 17:48 com os dados abertos do Tribunal de Contas: 117 de 193 entidades. Entram as que chegaram com o robô desligado. Quando a hora do envio não é conhecida, a entrega conta no mapa e nos totais, mas aparece sem data.
 
