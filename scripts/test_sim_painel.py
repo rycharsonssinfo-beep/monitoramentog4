@@ -89,7 +89,7 @@ class Dados(unittest.TestCase):
 
 def planilha(*linhas):
     """Um .xlsx mínimo, com nomes de exemplo."""
-    letras = "ABC"
+    letras = "ABCDE"
     corpo = "".join(f'<row r="{n}">' + "".join(
         f'<c r="{letras[i]}{n}" t="inlineStr"><is><t>{valor}</t></is></c>' if isinstance(valor, str) else f'<c r="{letras[i]}{n}"><v>{valor}</v></c>'
         for i, valor in enumerate(linha) if valor is not None) + "</row>" for n, linha in enumerate(linhas, 1))
@@ -99,27 +99,33 @@ def planilha(*linhas):
     return saida.getvalue()
 
 
-class Contabilidade(unittest.TestCase):
-    def test_le_a_coluna_cont(self):
-        lidas = sim.contabilidade_da_planilha(planilha(
-            ("ENTIDADES/MUNICIPIOS", "PERFIL", "CONT"),
+class QuemUsaCadaSistema(unittest.TestCase):
+    def test_le_as_colunas(self):
+        lidas = sim.sistemas_da_planilha(planilha(
+            ("ENTIDADES/MUNICIPIOS", "PERFIL", "CONT", "VEI", "LICI"),
             ("PREFEITURAS",),
             ("PREFEITURA MUNICIPAL DE ORÓS", 1, 1),
-            ("PREFEITURA MUNICIPAL DE CEDRO", 1),
+            ("PREFEITURA MUNICIPAL DE CEDRO", 1, 0, 1, 1),
             ("PREFEITURA MUNICIPAL DE CEDRO - PERNAMBUCO", 1, 1),
             ("CÂMARA MUNICIPAL DE CEDRO DO PE", 1, 1),
             ("CÂMARA MUNICIPAL DE ORÓS", 1),
             ("ESCRITORIO EXEMPLO - CM ORÓS", 1, 1),
+            ("PREFEITURA MUNICIPAL DE IRAPUAN PINHEIRO", 1, 1),
             ("CONSÓRCIO PÚBLICO DE ORÓS", 1, 1),
             ("TOTAL PREFEITURA", 9, 9),
         ))
-        cedro = sim.codigo_municipio(nome="Cedro")
-        self.assertEqual(lidas, {("2309508", "P"): True, (cedro, "P"): False, ("2309508", "C"): True})
+        cedro, irapuan = sim.codigo_municipio(nome="Cedro"), sim.codigo_municipio(nome="Dep. Irapuan Pinheiro")
+        self.assertEqual(lidas, {
+            "contabilidade": {("2309508", "P"): True, (cedro, "P"): False, ("2309508", "C"): True, (irapuan, "P"): True},
+            "veiculos": {("2309508", "P"): False, (cedro, "P"): True, ("2309508", "C"): False, (irapuan, "P"): False},
+        })
+        self.assertEqual(sim.sistemas_da_tela({"veiculos": ["2309508P"], "folha": [], "contabilidade": ["2309508C"]}),
+                         [{"id": "contabilidade", "nome": "Contabilidade", "entidades": ["2309508C"]}, {"id": "veiculos", "nome": "Veículos", "entidades": ["2309508P"]}])
 
     def test_recusa_o_que_nao_serve(self):
         for arquivo in (b"texto", planilha(("ENTIDADES", "PERFIL"), ("PREFEITURA MUNICIPAL DE ORÓS", 1)), planilha(("ENTIDADES", "PERFIL", "CONT"), ("PREFEITURA MUNICIPAL DE ORÓS", 1))):
             with self.assertRaises(ValueError):
-                sim.contabilidade_da_planilha(arquivo)
+                sim.sistemas_da_planilha(arquivo)
 
     def test_grupo_guardado(self):
         entidades = {("2309508", "C"), ("2309508", "P"), ("2300101", "I")}
