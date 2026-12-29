@@ -101,4 +101,38 @@ assert.equal(Sim.quando(Date.parse('2026-12-20T16:23:00-03:00'), false, agora), 
 assert.equal(Sim.frescor(lido * 1000, agora).nivel, 'live');
 assert.equal(Sim.frescor(lido * 1000, agora + 6 * 60e3).nivel, 'delayed');
 assert.equal(Sim.frescor(lido * 1000, agora + 20 * 60e3).texto, 'Parado desde 10:36');
+
+// Virada do mês: o robô não diz de que mês é a entrega. Como o TCE recebe em ordem, vale a competência mais antiga em aberto.
+const nov = { ...retrato, lido: seg('2026-12-28T17:48:00-03:00') };
+const dez = { ano: 2026, mes: 12, lido: Sim.abre({ ano: 2026, mes: 12 }) / 1000, zerada: true, municipios: { [oros]: 'P0C0', [ico]: 'P0', [sobral]: 'P0C0I0' }, entregas: [], nomes: {} };
+assert.equal(new Date(dez.lido * 1000).toISOString(), '2027-01-01T03:00:00.000Z');
+const chega = (id, codigo, tipo, iso, competencia) => ({ id, codigo, tipo, em: Date.parse(iso), competencia });
+const ids = ({ atual, anterior }) => [atual, anterior].map(l => l.map(a => a.id).join());
+assert.deepEqual(ids(Sim.separa([
+    chega('repete', ico, 'P', '2027-01-08T09:00-03:00'),      // já entregou novembro no dia 4: esta é de dezembro
+    chega('atraso', ico, 'P', '2027-01-04T09:00-03:00'),      // devia novembro
+    chega('normal', oros, 'P', '2027-01-04T10:00-03:00'),     // novembro já estava entregue
+    chega('dezembro', oros, 'C', '2026-12-30T10:00-03:00'),   // chegou antes da virada
+], dez, nov)), ['normal,repete', 'dezembro,atraso']);
+assert.deepEqual(ids(Sim.separa([chega('a', ico, 'P', '2027-01-04T09:00-03:00', '2026-12'), chega('b', oros, 'P', '2027-01-04T09:00-03:00', '2026-11'), chega('c', oros, 'P', '2027-01-04T09:00-03:00', '2026-09')], dez, nov)), ['a', 'b'], 'com a competência no aviso, ela decide');
+// Lista de novembro refeita em janeiro, já com a entrega atrasada: o mesmo aviso não pode contar em dezembro.
+const novRefeita = { ...nov, lido: seg('2027-01-05T08:00:00-03:00'), municipios: { ...nov.municipios, [ico]: 'P1' }, entregas: [[ico, 'P', seg('2027-01-04T09:00:00-03:00'), 1]] };
+assert.deepEqual(ids(Sim.separa([chega('atraso', ico, 'P', '2027-01-04T09:00-03:00')], dez, novRefeita)), ['', 'atraso']);
+assert.deepEqual(ids(Sim.separa([chega('x', ico, 'P', '2027-01-04T09:00-03:00')], dez, null)), ['x', '']);
+
+// Com a TV ligada na virada, a tela aceita a competência nova mesmo que a leitura dela seja mais velha.
+const vira = cria({ retrato: { ...nov, lido: dez.lido + 60 } });
+assert.ok(vira.receber(dez));
+assert.deepEqual([vira.titulo(), Sim.resumo(vira.municipios()).feitos], ['Entregas do SIM · dezembro de 2026', 0]);
+
+// Robô parado, ou ligado e sem login: nos dois casos ninguém lê as entregas.
+const quandoRobo = Date.parse('2026-12-28T17:50:00-03:00'), sinalDe = (iso, resto) => ({ last_heartbeat: iso, status: 'online', tce_authenticated: true, ...resto });
+assert.equal(Sim.robo(null, 0, quandoRobo), null, 'sem resposta do banco, a tela não acusa o robô');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:47:00-03:00'), 0, quandoRobo), null, 'a TV só consulta a cada 2 minutos');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:34:00-03:00'), 0, quandoRobo).titulo, 'Sem leitura desde 17:34');
+assert.equal(Sim.robo(sinalDe('2026-12-27T17:34:00-03:00'), 0, quandoRobo).curto, 'Robô parado desde 27/12 às 17:34');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:49:50-03:00', { status: 'stopped' }), 0, quandoRobo).curto, 'Robô parado desde 17:49');
+assert.match(Sim.robo(sinalDe('2026-12-28T17:34:00-03:00', { status: 'sem_tce' }), 0, quandoRobo).detalhe, /Tribunal de Contas/);
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:49:50-03:00'), quandoRobo - 60e3, quandoRobo), null, 'pode estar entrando de novo');
+assert.equal(Sim.robo(sinalDe('2026-12-28T17:49:50-03:00'), quandoRobo - 960e3, quandoRobo).curto, 'Robô sem login desde 17:34');
 console.log('Tela do SIM: ok');

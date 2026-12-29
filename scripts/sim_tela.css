@@ -93,6 +93,10 @@
 .sim-botoes .sim-botao { border-color: #5f80b3; background: var(--fora); color: #fff; }
 .sim-botoes .sim-botao:hover { border-color: #dbe6f2; }
 .sim-botoes .sim-botao:focus-visible { outline-color: var(--marca); }
+/* Três botões: um pouco mais baixos, para a legenda não encostar no prazo. */
+.sim-tres .sim-botoes { bottom: 28px; gap: 8px; }
+.sim-tres .sim-botoes .sim-botao { min-height: 44px; }
+.sim-tres .sim-legenda { bottom: 198px; }
 /* Só contabilidade: o selo diz que a tela não está mostrando todos. */
 .sim-selo { display: inline-block; margin-left: 16px; padding: 4px 16px 5px; border-radius: 999px; background: var(--tinta); color: #fff; font-size: 21px; font-style: normal; font-weight: 600; letter-spacing: 0; vertical-align: 4px; }
 
@@ -101,6 +105,9 @@
     position: absolute; left: 1010px; top: 0; right: 0; bottom: 0;
     display: flex; flex-direction: column; padding: 30px 48px; background: #fff;
 }
+.sim-robo { flex: none; margin: -8px -18px 20px; padding: 14px 24px 16px; border-radius: 14px; background: #b3162c; color: #fff; }
+.sim-robo strong { display: block; font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
+.sim-robo p { margin-top: 2px; font-size: 23px; line-height: 1.3; }
 .sim-bloco { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sim-bloco h2 { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
 .sim-bloco > p { margin-top: 14px; font-size: 24px; line-height: 1.4; color: var(--tinta-2); }
@@ -188,6 +195,9 @@
 .sim-recado h2 path { fill: none; stroke: #062b33; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .sim-recado h1 { margin: 14px 0 0 -.043em; font-size: 208px; line-height: 1.02; font-weight: 700; letter-spacing: -.045em; text-wrap: balance; color: #fff; }
 .sim-recado p { margin-top: 20px; font-size: 48px; font-weight: 600; line-height: 1.2; letter-spacing: -.015em; }
+.sim-recado .sim-completo { display: flex; align-items: center; gap: 14px; width: fit-content; margin-top: 26px; padding: 10px 28px 12px 20px; border-radius: 999px; background: #22bcc8; font-size: 46px; font-weight: 700; color: #062b33; }
+.sim-completo svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.sim-recado .sim-atrasada { align-self: flex-start; width: fit-content; margin-top: 18px; padding: 6px 18px 8px; border-radius: 8px; background: var(--prazo); font-size: 34px; color: #2b1d00; }
 .sim-recado .sim-orgao { font-size: 32px; }
 .sim-recado p span { font-weight: 500; color: #c7d5e6; }
 .sim-recado .sim-resto { margin-top: 8px; font-size: 36px; font-weight: 500; letter-spacing: 0; color: #c7d5e6; }
@@ -268,6 +278,12 @@
 .sim-fone .sim-recado h2 svg { width: 21px; height: 21px; }
 .sim-fone .sim-recado h1 { margin-top: 6px; font-size: 64px; }
 .sim-fone .sim-recado p { margin-top: 8px; font-size: 19px; }
+.sim-fone .sim-recado .sim-completo { gap: 7px; margin-top: 12px; padding: 4px 14px 5px 9px; font-size: 19px; }
+.sim-fone .sim-completo svg { width: 20px; height: 20px; }
+.sim-fone .sim-robo { margin: 0 -6px 18px; padding: 12px 14px; }
+.sim-fone .sim-robo strong { font-size: 19px; }
+.sim-fone .sim-robo p { font-size: 15px; }
+.sim-fone .sim-recado .sim-atrasada { margin-top: 10px; padding: 3px 10px 4px; border-radius: 6px; font-size: 15px; }
 .sim-fone .sim-recado .sim-orgao { font-size: 16px; }
 .sim-fone .sim-recado .sim-resto { margin-top: 2px; font-size: 16px; }
 .sim-fone .sim-soma { left: 22px; bottom: 26px; width: 160px; }

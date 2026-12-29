@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.64.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão, avisa quando o robô para, destaca o município completo e lê os meses gravados pelo robô novo.
 # 3.63.0: pausa nas páginas de quem falta, e a lista fica aberta até alguém voltar às entregas.
 # 3.62.1: o botão "Ver só contabilidade" passa a se chamar "Contabilidade".
 # 3.62.0: botão "Ver só contabilidade" na tela do SIM, com o grupo lido da planilha nas Configurações.
@@ -163,7 +164,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.63.0"
+APP_VERSION = "3.64.0"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -3886,6 +3887,16 @@ def buscar_status_robo_supabase():
         return {"ok": False, "error": f"Supabase: {exc}", "status": None}
 
 
+def _pedir_registros_sim(filtros):
+    """Lê sim_competencias, onde o robô novo grava a situação de cada mês."""
+    req = Request(
+        f"{SUPABASE_URL.rstrip('/')}/rest/v1/sim_competencias?{urlencode(filtros)}",
+        headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Accept": "application/json", "User-Agent": PORTAL_USER_AGENT},
+    )
+    with urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read())
+
+
 def _sim_api_credentials():
     try:
         section = st.secrets.get("sim_api", {})
@@ -4536,24 +4547,36 @@ def _leitor_sim(versao):
 
 
 def _ler_entregas_sim(paineis, cfg, espera=0):
-    """Retrato das entregas para a tela do SIM. Não espera a rede, a não ser que se peça."""
+    """Retrato das entregas para a tela do SIM, do mês e do anterior. Não espera a rede, a não ser que se peça."""
     painel = next((p for p in paineis if _is_sim_panel_config(p) and url_valida(p.get("link", ""))), None)
     credenciais = _sim_api_credentials()
     cfg = dict(cfg)
     competencia = _sim_api_competencia(cfg)
-    base = sim_painel.lista_base(*competencia) if painel else None
-    if not painel or not credenciais["configured"]:
-        return {"retrato": base, "erro": "", "configurado": bool(base), "base": bool(base)}
+    passada = sim_painel.competencia_anterior(*competencia)
+    base, anterior = (sim_painel.lista_base(*quando) if painel else None for quando in (competencia, passada))
     leitor = _leitor_sim(APP_VERSION)
+    if painel:
+        # O registro já traz a hora de cada entrega: a que apareceu sem hora chegou com o robô parado.
+        registros = leitor.ler(("robo", *competencia), lambda: sim_painel.registros_do_robo(_pedir_registros_sim, (competencia, passada), leitor.registros),
+                               espera, juntar=lambda _, novos: novos)[0] or {}
+        anterior = sim_painel.mais_completo(registros.get(passada), anterior)
+        if registros.get(competencia):
+            return {"retrato": sim_painel.mais_completo(registros[competencia], base), "anterior": anterior, "erro": "", "configurado": True, "base": True}
+    if not painel or not credenciais["configured"]:
+        return {"retrato": base, "anterior": anterior, "erro": "", "configurado": bool(base), "base": bool(base)}
 
-    def buscar():
-        resposta = buscar_sim_submissions_servidor(painel["link"], cfg, credenciais, leitor.sessao)
+    def buscar(ano, mes):
+        do_mes = {**cfg, "competence_mode": "manual", "manual_year": ano, "manual_month": mes}
+        resposta = buscar_sim_submissions_servidor(painel["link"], do_mes, credenciais, leitor.sessao)
         if not resposta["ok"]:
             raise RuntimeError(resposta["error"])
         return sim_painel.retrato(agrupar_sim_submissions_servidor(resposta["data"]))
 
-    retrato, erro = leitor.ler((painel["link"], *competencia), buscar, 0 if base else espera)
-    return {"retrato": retrato or base, "erro": erro, "configurado": True, "base": not retrato and bool(base)}
+    retrato, erro = leitor.ler((painel["link"], *competencia), lambda: buscar(*competencia), 0 if base else espera)
+    # O mês anterior muda pouco: uma leitura a cada 5 minutos, e só quando a fonte está respondendo.
+    if retrato:
+        anterior = leitor.ler((painel["link"], *passada), lambda: buscar(*passada), intervalo=300)[0] or anterior
+    return {"retrato": retrato or base, "anterior": anterior, "erro": erro, "configurado": True, "base": not retrato and bool(base)}
 
 
 def _grupo_contabilidade(sim_alerts):
@@ -8386,6 +8409,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.64.0 – SIM: virada do mês, mês anterior e robô parado:** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito, quando o aviso do robô informa o mês. Se o robô parar ou perder o login, uma faixa vermelha diz desde quando não há leitura. O alerta destaca quando a última entidade fecha o município. A lista de quem enviou passa a vir do robô novo, que lê os dados abertos do Tribunal de Contas: o que chega com ele parado entra na tela sem alerta.
+
                 **3.63.0 – Quem falta com pausa (29/12/2026):** na tela nova do SIM, a lista de quem falta ganhou um botão de **pausa** ao lado das setas, para ler uma página com calma, e só sai da tela quando alguém clica em **Voltar às entregas**. O alerta de nova entrega continua aparecendo por cima, e a lista volta depois dele. Com mais de um painel no rodízio, eles seguem passando 1 minuto depois do último clique.
 
                 **3.62.1 – Botão Contabilidade (29/12/2026):** o botão **Ver só contabilidade**, na tela nova do SIM, passa a se chamar **Contabilidade**.
@@ -15808,10 +15833,11 @@ function portalStart(host){
                 const state=g4?g4fState(row):row?.online?'online':'offline';
                 const stamp=g4?(row?.recebido_em||row?.capturado_em):row?.last_heartbeat;
                 const age=toolbarAge(seconds);
-                robotHeartbeatBadge.className=!row?'waiting':state==='online'?'online':age?'stale':'offline';
+                const simParado=g4?'':simRoboParado();
+                robotHeartbeatBadge.className=!row?'waiting':state==='online'&&!simParado?'online':age?'stale':'offline';
                 robotHeartbeatBadge.textContent=g4
                     ? (!row?'Aguardando coleta':state==='online'?'● Robô G4Flex: Ativo':age?`Coleta atrasada · ${age}`:'Coleta indisponível')
-                    : (!row?'Aguardando robô SIM':state==='online'?'Robô SIM conectado':age?`Robô SIM sem sinal · ${age}`:'Robô SIM indisponível');
+                    : (!row?'Aguardando robô SIM':simParado?simParado:state==='online'?'Robô SIM conectado':age?`Robô SIM sem sinal · ${age}`:'Robô SIM indisponível');
                 collectionStamp.hidden=!stamp;
                 if(stamp)collectionStamp.textContent=(g4?'Última coleta: ':'Último sinal: ')+g4fTime(stamp);
                 robotHeartbeatBadge.title=stamp?`${g4?'Última coleta':'Último sinal'}: ${g4fTime(stamp)}`:robotHeartbeatBadge.textContent;
@@ -16089,7 +16115,8 @@ function portalStart(host){
                 const base=String(simAlertSettings.supabase_url||'').replace(/\/+$/,'');
                 const apiKey=String(simAlertSettings.supabase_publishable_key||'').trim();
                 if(!base || !apiKey)throw new Error('Supabase do Monitor SIM não configurado');
-                const query=new URLSearchParams({select:'event_id,municipio,orgao,detectado_em,origem',...filters});
+                // Todas as colunas: a competencia só existe depois da mudança no banco, e pedi-la antes derrubaria os alertas.
+                const query=new URLSearchParams({select:'*',...filters});
                 const resp=await fetch(`${base}/rest/v1/sim_monitor_events?${query}`,{
                     cache:'no-store',signal:AbortSignal.timeout(12000),
                     headers:{'Accept':'application/json','apikey':apiKey}
@@ -16107,7 +16134,8 @@ function portalStart(host){
                         alert_type:'complete',alert_key:`robot-${eventId}`,event_id:eventId,
                         title:`SIM de ${municipio} entregue`,municipio,entidade:orgao,
                         entity_description:orgao,detectado_em:timestamp,
-                        origem:String(row.origem||'monitor_sim'),source_kind:'robot_supabase'
+                        origem:String(row.origem||'monitor_sim'),source_kind:'robot_supabase',
+                        competencia:row.competencia||undefined
                     }];
                 });
             }

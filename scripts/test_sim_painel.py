@@ -65,15 +65,24 @@ class Dados(unittest.TestCase):
         self.assertEqual(sim.com_novidades(nova, leitura(False, 220))["entregas"], [])
         self.assertEqual(sim.com_novidades(leitura(False, 100, mes=10), leitura(True, 160))["entregas"], [])
 
-    def test_lista_base_vale_so_na_competencia(self):
+    def test_lista_base_e_a_virada_do_mes(self):
         original = sim.LISTA_BASE
         with TemporaryDirectory() as pasta:
             sim.LISTA_BASE = Path(pasta) / "base.json"
             try:
                 self.assertIsNone(sim.lista_base(2026, 11))
-                sim.LISTA_BASE.write_text(json.dumps({"ano": 2026, "mes": 11, "municipios": {}}), encoding="utf-8")
-                self.assertTrue(sim.lista_base(2026, 11))
-                self.assertIsNone(sim.lista_base(2026, 12))
+                outubro = {"ano": 2026, "mes": 10, "lido": 5, "municipios": {"2309508": "P1C1"}, "entregas": [], "nomes": {}}
+                novembro = {"ano": 2026, "mes": 11, "lido": 9, "municipios": {"2309508": "P1C0"}, "entregas": [["2309508", "P", 8, 1]], "nomes": {}}
+                sim.LISTA_BASE.write_text(json.dumps({**novembro, "anterior": outubro}), encoding="utf-8")
+                self.assertEqual(sim.lista_base(2026, 11), novembro)
+                self.assertEqual(sim.lista_base(2026, 10), outubro)
+                self.assertIsNone(sim.lista_base(2026, 9))
+                # Sem lista nova, as mesmas entidades recomeçam do zero, na virada do mês.
+                dezembro = sim.lista_base(2026, 12)
+                self.assertEqual((dezembro["municipios"], dezembro["entregas"], dezembro["zerada"]), ({"2309508": "P0C0"}, [], True))
+                self.assertEqual(dezembro["lido"], sim.momento("2027-01-01T00:00:00-03:00")[0])
+                self.assertEqual(sim.lista_base(2027, 1)["lido"], sim.momento("2027-02-01T00:00:00-03:00")[0])
+                self.assertEqual([sim.competencia_anterior(2027, 1), sim.competencia_anterior(2026, 12)], [(2026, 12), (2026, 11)])
             finally:
                 sim.LISTA_BASE = original
 
@@ -119,6 +128,53 @@ class Contabilidade(unittest.TestCase):
         self.assertEqual(sim.abrir_grupo(grupo), entidades)
         self.assertEqual(sim.normalizar_grupo(grupo + ["<b>", 3, "2309508X"]), grupo)
         self.assertEqual(sim.normalizar_grupo(None), [])
+
+
+class RegistrosDoRobo(unittest.TestCase):
+    def linha(self, situacao="P1C0", entregas=(), mudou="1", lido="2026-12-29T10:44:38+00:00", competencia="2026-11"):
+        ano, mes = map(int, competencia.split("-"))
+        return {"competencia": competencia, "lido": lido, "atualizado_em": mudou,
+                "registro": {"ano": ano, "mes": mes, "lido": 5, "municipios": {"2309508": situacao}, "entregas": list(entregas)}}
+
+    def ler(self, linhas, guardados):
+        pedidos = []
+
+        def pedir(filtros):
+            pedidos.append(filtros["select"])
+            return [{campo: linha[campo] for campo in filtros["select"].split(",")} for linha in linhas if linha["competencia"] in filtros["competencia"]]
+
+        return sim.registros_do_robo(pedir, ((2026, 11), (2026, 10)), guardados), pedidos
+
+    def test_baixa_o_registro_so_quando_muda(self):
+        guardados = {}
+        lidos, pedidos = self.ler([self.linha()], guardados)
+        self.assertEqual((lidos[2026, 11]["municipios"], lidos[2026, 11]["lido"], len(pedidos)), ({"2309508": "P1C0"}, 1798541078, 2))
+        lidos, pedidos = self.ler([self.linha(lido="2026-12-29T10:45:38+00:00")], guardados)
+        self.assertEqual((lidos[2026, 11]["lido"], len(pedidos)), (1798541138, 1))
+        lidos, pedidos = self.ler([self.linha("P1C1", mudou="2")], guardados)
+        self.assertEqual((lidos[2026, 11]["municipios"], len(pedidos)), ({"2309508": "P1C1"}, 2))
+        self.assertEqual(self.ler([], {}), ({}, ["competencia,lido,atualizado_em"]))
+
+    def test_registro_fora_do_formato_nao_chega_a_tv(self):
+        for ruim in (self.linha("P2"), {**self.linha(), "registro": {"ano": 2026, "mes": 10, "municipios": {"2309508": "P1"}}}, {**self.linha(), "registro": {"ano": 2026, "mes": 11}}):
+            with self.assertRaises(ValueError):
+                self.ler([ruim], {})
+
+    def test_junta_as_horas_da_lista_conferida(self):
+        base = {"ano": 2026, "mes": 11, "lido": 100, "municipios": {"2309508": "P1C1"}, "entregas": [["2309508", "P", 80, 1], ["2309508", "C", 70, 1]], "nomes": {}}
+        registro = {**base, "lido": 200, "municipios": {"2309508": "P1C0"}, "entregas": []}
+        self.assertEqual(sim.mais_completo(registro, base)["entregas"], [["2309508", "P", 80, 1]])
+        self.assertEqual(sim.mais_completo({**registro, "entregas": [["2309508", "P", 90, 1]]}, base)["entregas"], [["2309508", "P", 90, 1]])
+        self.assertIs(sim.mais_completo({**registro, "lido": 50}, base), base)
+        self.assertIs(sim.mais_completo(None, base), base)
+        self.assertIs(sim.mais_completo(registro, {**base, "zerada": True, "lido": 900}), registro)
+
+    def test_entrega_vista_depois_de_uma_parada_fica_sem_hora(self):
+        leitor = sim.LeitorSim(intervalo=.01)
+        for situacao in ("P0", "P1"):
+            leitor.ler("robo", lambda: {(2026, 11): {"ano": 2026, "mes": 11, "lido": 9, "municipios": {"2309508": situacao}, "entregas": []}}, espera=1, juntar=lambda _, novos: novos)
+            time.sleep(.05)
+        self.assertEqual(leitor.ler("robo", lambda: None, juntar=lambda _, novos: novos)[0][2026, 11], {"ano": 2026, "mes": 11, "lido": 9, "municipios": {"2309508": "P1"}, "entregas": []})
 
 
 class Leitura(unittest.TestCase):
