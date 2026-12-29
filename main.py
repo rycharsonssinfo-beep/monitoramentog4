@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.65.1: a Prefeitura de Eusébio sai das entidades acompanhadas (192) e a legenda do SIM não encosta mais no prazo.
 # 3.65.0: comunicados da TV nos modelos Evento (data, horário e local em blocos) e Recado, com letras maiores.
 # 3.64.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão, avisa quando o robô para, destaca o município completo e lê os meses gravados pelo robô novo.
 # 3.63.0: pausa nas páginas de quem falta, e a lista fica aberta até alguém voltar às entregas.
@@ -165,7 +166,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.65.0"
+APP_VERSION = "3.65.1"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -8455,6 +8456,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.65.1 – SIM sem Eusébio (29/12/2026):** a Prefeitura de Eusébio não é mais acompanhada: o total passa de 193 para 192 entidades, em 109 municípios. Na tela com três botões, a legenda não encosta mais no prazo.
+
                 **3.65.0 – Comunicados Evento e Recado (29/12/2026):** ao enviar um comunicado, escolha o modelo. No **Evento**, o assunto é o título, e a data, o horário e o local aparecem em blocos grandes; o dia da semana é preenchido sozinho. O **Recado** é para avisos sem data. As letras são maiores e diminuem só o necessário para o texto caber na TV. O formulário agora abre vazio. Comunicados antigos continuam no formato em que foram enviados.
 
                 **3.64.0 – SIM: virada do mês, mês anterior e robô parado:** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito, quando o aviso do robô informa o mês. Se o robô parar ou perder o login, uma faixa vermelha diz desde quando não há leitura. O alerta destaca quando a última entidade fecha o município. A lista de quem enviou passa a vir do robô novo, que lê os dados abertos do Tribunal de Contas: o que chega com ele parado entra na tela sem alerta.
