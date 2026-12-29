@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.65.0: comunicados da TV nos modelos Evento (data, horário e local em blocos) e Recado, com letras maiores.
 # 3.64.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão, avisa quando o robô para, destaca o município completo e lê os meses gravados pelo robô novo.
 # 3.63.0: pausa nas páginas de quem falta, e a lista fica aberta até alguém voltar às entregas.
 # 3.62.1: o botão "Ver só contabilidade" passa a se chamar "Contabilidade".
@@ -164,7 +165,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.64.0"
+APP_VERSION = "3.65.0"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -5447,6 +5448,9 @@ COM_MEGAFONE_HTML = (
     '<img src="app/static/comunicado_megafone_ss.webp" alt="Megafone do Grupo S&amp;S" decoding="async">'
 )
 COM_VISUAL_CSS = (Path(__file__).parent / "scripts" / "comunicado_visual.css").read_text(encoding="utf-8")
+COM_MODELO_JS = (Path(__file__).parent / "scripts" / "comunicado_modelo.js").read_text(encoding="utf-8")
+COM_DIAS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")
+COM_MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 
 
 def _com_request(method="GET", query="", payload=None, timeout=15):
@@ -6870,41 +6874,59 @@ def _com_cancelar(com_id):
     return _com_request("PATCH", f"sim_comunicados?id=eq.{com_id}", {"ativo": False, "cancelled_at": now})
 
 
-def _com_preview_html(titulo, mensagem, duracao, som, visual_tipo="megafone", imagem_data_uri=None):
-    # Pré-visualização local; não publica no Supabase.
+def _com_montar_mensagem(tipo, saudacao, corpo, fechamento, data=None, horario="", local=""):
+    """Escreve o modelo na própria mensagem (docs/COMUNICADOS.md): o banco não muda e uma tela antiga ainda mostra tudo."""
+    def linha(valor):
+        return " ".join(str(valor or "").replace("**", "").split())
+    topo = [f"**{tipo}** · {linha(saudacao)}" if linha(saudacao) else f"**{tipo}**"]
+    if tipo == "Evento":
+        if data:
+            ano = f" de {data.year}" if (data - datetime.now(FUSO_LOCAL).date()).days > 300 else ""
+            topo.append(f"**Data:** {COM_DIAS[data.weekday()]}, {data.day}{'º' if data.day == 1 else ''} de {COM_MESES[data.month - 1]}{ano}")
+        topo += [f"**{nome}:** {linha(valor)}" for nome, valor in (("Horário", horario), ("Local", local)) if linha(valor)]
+    partes = ["\n".join(topo), str(corpo or "").strip(), f"**{linha(fechamento)}**" if linha(fechamento) else ""]
+    return "\n\n".join(parte for parte in partes if parte)
+
+
+def _com_preview_html(titulo, mensagem, visual_tipo="megafone", imagem_data_uri=None):
+    # Pré-visualização local; não publica no Supabase. Usa o mesmo desenho da TV.
     classe_imagem = " com-has-image" if imagem_data_uri else ""
-    titulo_safe = html.escape(str(titulo or "Título do comunicado"))
-    body_safe = html.escape(str(mensagem or "Digite a mensagem do comunicado."))
-    body_safe = re.sub(r'\*\*(.{1,300}?)\*\*', r'<strong>\1</strong>', body_safe)
-    body_safe = body_safe.replace("\n", "<br>")
     if imagem_data_uri:
         art = f'<img src="{html.escape(imagem_data_uri, quote=True)}" alt="Imagem anexada ao comunicado">'
     elif visual_tipo == "mascote":
         art = f'<img src="{_imagem_data_uri("mascote_comunicado.webp")}" alt="Mascote Globo S&S chamando atenção com megafone">'
     else:
         art = COM_MEGAFONE_HTML
-    audio_status = "Áudio solicitado" if som else "Sem áudio"
+    item = json.dumps({"titulo": str(titulo or "Título do comunicado"), "mensagem": str(mensagem)}, ensure_ascii=False).replace("<", "\\u003c")
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>{COM_VISUAL_CSS}</style></head>
 <body class="com-preview">
-    <article class="com-card{classe_imagem}">
+    <article class="com-card com-modelo{classe_imagem}">
         <div class="com-card-inner">
             <div class="com-art">{art}</div>
             <div class="com-copy">
                 <div class="com-head">
-                    <span class="com-label"><span class="com-symbol" aria-hidden="true">▤</span> COMUNICADO INTERNO · GRUPO S&amp;S</span>
+                    <span class="com-label">COMUNICADO INTERNO · GRUPO S&amp;S</span>
+                    <span class="com-saudacao"></span>
                 </div>
-                <h1 class="com-title">{titulo_safe}</h1>
-                <div class="com-message">{body_safe}</div>
+                <h1 class="com-title"></h1>
+                <div class="com-blocos"></div>
+                <div class="com-message"></div>
             </div>
         </div>
         <footer class="com-footer">
-            <div class="com-footer-left"><span class="com-symbol" aria-hidden="true">ⓘ</span> Mensagem enviada pela administração</div>
-            <div class="com-footer-text com-footer-status"><span class="com-symbol" aria-hidden="true">◷</span> {audio_status} · {int(duracao)} segundos</div>
+            <div class="com-footer-left">Mensagem enviada pela administração</div>
+            <div class="com-fechamento"></div>
         </footer>
     </article>
+<script>{COM_MODELO_JS}
+const card = document.querySelector('.com-card');
+comAplicarModelo(card, {item});
+addEventListener('resize', () => comAjustarTexto(card));
+addEventListener('load', () => comAjustarTexto(card));
+</script>
 </body></html>"""
 
 
@@ -6922,13 +6944,32 @@ def render_central_comunicados():
     st.caption("Envie avisos na hora ou repetidos para as telas que já estão em exibição.")
     st.info("A TV deve estar com **Iniciar monitoramento** ativado. Abra esta central em outra aba ou computador para não interromper a exibição.")
 
-    exemplo = ("Dando continuidade à nossa formação permanente, realizaremos na **quinta-feira (05/11/2026) às 17h, pelo Google Meet**, "
-               "uma formação sobre as **Alterações Recentes / Melhorias no Sistema Fluxus**.\n\n"
-               "O momento será conduzido pelo **Jorge** e, além de conhecer as novidades, poderemos tirar dúvidas gerais do sistema.\n\n"
-               "**Contamos com a participação de todos!**")
+    tipo = st.radio(
+        "Modelo", ("Evento", "Recado"), horizontal=True, key="com_tipo",
+        captions=("Com data, horário e local", "Aviso sem data"),
+    )
+    hoje = datetime.now(FUSO_LOCAL)
+    data_evento, horario, local = None, "", ""
     with st.form("comunicados_form_v322"):
-        titulo = st.text_input("Título do comunicado", value="Boa tarde, Suporte!", max_chars=120)
-        mensagem = st.text_area(r"Mensagem (use \*\*texto\*\* para negrito)", value=exemplo, height=190, max_chars=5000)
+        titulo = st.text_input("Assunto (o texto maior da TV)", max_chars=120, key="com_titulo",
+                               placeholder="Ex.: Melhorias no Sistema Fluxus")
+        if tipo == "Evento":
+            col_data, col_hora, col_local = st.columns([1, 1, 1.6])
+            with col_data:
+                data_evento = st.date_input("Data", value=None, min_value=hoje.date(), format="DD/MM/YYYY", key="com_data")
+            with col_hora:
+                horario = st.text_input("Horário", max_chars=30, key="com_horario", placeholder="Ex.: 17h")
+            with col_local:
+                local = st.text_input("Local", max_chars=60, key="com_local", placeholder="Ex.: Google Meet")
+        corpo = st.text_area(r"Texto (use \*\*texto\*\* para negrito)", height=130, max_chars=4500, key="com_corpo",
+                             placeholder="Textos curtos aparecem com letras maiores na TV.")
+        col_saudacao, col_fechamento = st.columns(2)
+        with col_saudacao:
+            saudacao = st.text_input("Saudação (opcional)", max_chars=50, key="com_saudacao",
+                                     value="Bom dia, Suporte!" if hoje.hour < 12 else "Boa tarde, Suporte!")
+        with col_fechamento:
+            fechamento = st.text_input("Fechamento (opcional)", max_chars=100, key="com_fechamento",
+                                       value="Contamos com a participação de todos!")
         visual_label = st.radio(
             "Ilustração do comunicado",
             ["Megafone (sem mascote)", "Mascote de atenção com megafone"],
@@ -6977,6 +7018,7 @@ def render_central_comunicados():
             preview = st.form_submit_button("Pré-visualizar", use_container_width=True)
         with bt_send:
             send = st.form_submit_button("Enviar agora para todos os monitores", type="primary", use_container_width=True)
+    mensagem = _com_montar_mensagem(tipo, saudacao, corpo, fechamento, data_evento, horario, local)
     if preview:
         st.markdown("**Pré-visualização (não enviada)**")
         imagem_preview_uri = None
@@ -6992,8 +7034,8 @@ def render_central_comunicados():
                     imagem_preview_uri = "data:image/jpeg;base64," + base64.b64encode(_output.getvalue()).decode("ascii")
             except Exception as exc:
                 st.warning(f"Não foi possível criar a prévia da imagem: {exc}")
-        components.html(_com_preview_html(titulo, mensagem, duracao, som, visual_tipo, imagem_preview_uri),
-                        height=680 if imagem_preview_uri else 520, scrolling=False)
+        components.html(_com_preview_html(titulo, mensagem, visual_tipo, imagem_preview_uri), height=600, scrolling=True)
+        st.caption(f"{'Com' if som else 'Sem'} alerta sonoro · {int(duracao)} segundos na tela")
         if imagens_upload:
             st.caption(f"Imagens anexadas: {len(imagens_upload)} (exibidas no lugar do mascote/megafone)")
             for imagem in imagens_upload[:COM_MAX_IMAGES]:
@@ -7006,8 +7048,12 @@ def render_central_comunicados():
         else:
             st.caption("Envio único, sem repetição automática.")
     if send:
-        if len(titulo.strip()) < 3 or len(mensagem.strip()) < 5:
-            st.error("Preencha título e mensagem antes de enviar.")
+        if len(titulo.strip()) < 3:
+            st.error("Preencha o assunto antes de enviar.")
+        elif tipo == "Evento" and not data_evento:
+            st.error("Escolha a data do evento. Para um aviso sem data, use o modelo Recado.")
+        elif tipo == "Recado" and len(corpo.strip()) < 5:
+            st.error("Preencha o texto antes de enviar.")
         elif len(imagens_upload or []) > COM_MAX_IMAGES:
             st.error("Selecione no máximo três imagens por comunicado.")
         else:
@@ -7083,7 +7129,7 @@ def _render_com_history():
     for row in rows[:COM_HISTORY_PAGE_SIZE]:
         uid = row["id"]
         row_status = _com_history_status(row, now)
-        message = " ".join((row.get("mensagem") or "").split())
+        message = " ".join((row.get("mensagem") or "").replace("**", "").split())
         preview = message[:104] + ("…" if len(message) > 104 else "")
         tone = {"Vigente": "current", "Cancelado": "cancelled"}.get(row_status, "expired")
         with st.container(key=f"com_history_row_{uid}"):
@@ -7121,7 +7167,7 @@ def _render_com_history():
 def _render_com_history_details(row, status):
     with st.container(border=True):
         st.markdown("##### Detalhes do comunicado")
-        st.write(str(row.get("mensagem") or ""))
+        st.write(str(row.get("mensagem") or "").replace("\n", "  \n"))
         arte = "Mascote com megafone" if row.get("visual_tipo") == "mascote" else "Megafone sem mascote"
         recorrencia = (f"Repetição: a cada {row.get('repeat_interval_hours')} h" if row.get("repeat_enabled")
                        else "Repetição: desativada")
@@ -8409,6 +8455,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.65.0 – Comunicados Evento e Recado (29/12/2026):** ao enviar um comunicado, escolha o modelo. No **Evento**, o assunto é o título, e a data, o horário e o local aparecem em blocos grandes; o dia da semana é preenchido sozinho. O **Recado** é para avisos sem data. As letras são maiores e diminuem só o necessário para o texto caber na TV. O formulário agora abre vazio. Comunicados antigos continuam no formato em que foram enviados.
+
                 **3.64.0 – SIM: virada do mês, mês anterior e robô parado:** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito, quando o aviso do robô informa o mês. Se o robô parar ou perder o login, uma faixa vermelha diz desde quando não há leitura. O alerta destaca quando a última entidade fecha o município. A lista de quem enviou passa a vir do robô novo, que lê os dados abertos do Tribunal de Contas: o que chega com ele parado entra na tela sem alerta.
 
                 **3.63.0 – Quem falta com pausa (29/12/2026):** na tela nova do SIM, a lista de quem falta ganhou um botão de **pausa** ao lado das setas, para ler uma página com calma, e só sai da tela quando alguém clica em **Voltar às entregas**. O alerta de nova entrega continua aparecendo por cima, e a lista volta depois dele. Com mais de um painel no rodízio, eles seguem passando 1 minuto depois do último clique.
@@ -10244,9 +10292,11 @@ else:
                     <div class="com-copy">
                         <div class="com-head">
                             <span class="com-label"><span class="com-symbol" aria-hidden="true">▤</span> COMUNICADO INTERNO · GRUPO S&amp;S</span>
+                            <span class="com-saudacao"></span>
                             <button id="com-audio-btn" type="button" title="Clique para habilitar áudio neste monitor">♫ Áudio</button>
                         </div>
                         <h1 id="com-titulo" class="com-title">Comunicado</h1>
+                        <div class="com-blocos" hidden></div>
                         <div id="com-corpo" class="com-message"></div>
                         <div id="com-audio-anexo" hidden>
                             <label for="com-audio-player">♫ Áudio do comunicado</label>
@@ -10257,6 +10307,7 @@ else:
                 </div>
                 <div class="com-footer">
                     <div class="com-footer-left"><span class="com-symbol" aria-hidden="true">ⓘ</span> Mensagem enviada pela administração</div>
+                    <div class="com-fechamento"></div>
                     <div class="com-footer-right">
                         <div class="com-footer-text"><span class="com-symbol" aria-hidden="true">◷</span> <span id="com-tempo">Exibindo comunicado</span></div>
                         <div class="com-progress"><div id="com-progress-fill"></div></div>
@@ -10442,8 +10493,6 @@ else:
             const simAlertDiag = document.getElementById('d-sim-alert');
             const comOverlay = document.getElementById('comunicado-overlay');
             const comCard = comOverlay.querySelector('.com-card');
-            const comTitle = document.getElementById('com-titulo');
-            const comBody = document.getElementById('com-corpo');
             const comMegafone = document.getElementById('com-megafone');
             const comMascote = document.getElementById('com-mascote');
             const comCustomMedia = document.getElementById('com-custom-media');
@@ -10788,11 +10837,7 @@ else:
                 }
                 return {chave:String(row.id),previsto:criado,recorrente:false};
             }
-            function comRenderTexto(value){
-                return escapeHtml(String(value||''))
-                    .replace(/\*\*([^*]{1,300})\*\*/g,'<strong>$1</strong>')
-                    .replace(/\r?\n/g,'<br>');
-            }
+__COM_MODELO_JS__
             async function comRenovarToken(){
                 if(comRefreshPromise)return await comRefreshPromise;
                 if(!comRefreshToken)throw new Error('Sessão do monitor sem token de renovação; reinicie o monitoramento');
@@ -11006,6 +11051,7 @@ else:
                         comMascote.hidden=true;comMegafone.hidden=true;
                         comCustomMedia.hidden=false;comCustomMedia.classList.add('active');
                         comCard.classList.add('com-has-image');
+                        imagens[0].onload=()=>comAjustarTexto(comCard);
                         comCustomMedia.append(imagens[0]);
                         if(imagens.length>1){
                             const thumbs=document.createElement('div');thumbs.className='com-media-thumbs';
@@ -11020,6 +11066,7 @@ else:
                         comMediaUrls.push(url);
                         comAudioPlayer.src=url;comAudioPlayer.preload='metadata';
                         comAudioAnexo.hidden=false;
+                        comAjustarTexto(comCard);
                         comAudioHint.textContent='Se o navegador bloquear, clique em reproduzir.';
                         comAudioPlayer.onloadedmetadata=()=>{if(chave===comMediaToken)comAjustarTempoAudio(comAudioPlayer.duration);};
                         try{await comAudioPlayer.play();comAudioHint.textContent='Áudio em reprodução.';}
@@ -11045,8 +11092,6 @@ else:
                     setTimeout(comMostrarProximo,10); return;
                 }
                 comActive=item;
-                comTitle.textContent=String(item.titulo||'Comunicado');
-                comBody.innerHTML=comRenderTexto(item.mensagem||'');
                 // Cada aviso mantém o visual escolhido pelo administrador no envio.
                 // Registros antigos, sem visual_tipo, continuam usando o megafone padrão.
                 comLimparMidias();
@@ -11060,8 +11105,9 @@ else:
                 comTime.textContent=`Exibindo por mais ${dur} segundos`;
                 comProgress.style.width='100%';
                 comOverlay.classList.add('show');
+                comAplicarModelo(comCard,item);
                 comAudioBtn.textContent=item.som?'♫ Áudio ativado (se permitido)':'♫ Sem áudio';
-                comAudioBtn.disabled=!item.som;
+                comAudioBtn.disabled=!item.som;comCard.classList.remove('com-som-bloqueado');
                 if(item.som)comSom();
                 // Mídias são carregadas somente quando o comunicado está visível.
                 // Falhas de arquivo não bloqueiam o aviso textual.
@@ -11090,16 +11136,16 @@ else:
                 try{
                     const ctx=await comObterAudioContext();
                     if(!ctx||ctx.state!=='running'){
-                        comAudioBtn.textContent='♫ Clique para ativar som';
+                        comAudioBtn.textContent='♫ Clique para ativar som';comCard.classList.add('com-som-bloqueado');
                         return false;
                     }
                     const t=ctx.currentTime+0.04;
                     simTone(ctx,587.33,t,0.17,0.09,'sine');
                     simTone(ctx,739.99,t+0.21,0.17,0.10,'sine');
                     simTone(ctx,880,t+0.42,0.25,0.11,'sine');
-                    comAudioBtn.textContent='♫ Áudio ativo';
+                    comAudioBtn.textContent='♫ Áudio ativo';comCard.classList.remove('com-som-bloqueado');
                     return true;
-                }catch(e){comAudioBtn.textContent='♫ Clique para ativar som';return false;}
+                }catch(e){comAudioBtn.textContent='♫ Clique para ativar som';comCard.classList.add('com-som-bloqueado');return false;}
             }
             async function habilitarSomComunicados(){
                 try{
@@ -11114,6 +11160,7 @@ else:
                 }catch(e){log(`Não foi possível ativar áudio: ${e?.message||e}`);}
             }
             comAudioBtn.addEventListener('click',habilitarSomComunicados);
+            window.addEventListener('resize',()=>{if(comActive)comAjustarTexto(comCard);});
             document.getElementById('com-close').addEventListener('click',()=>comFechar('fechado nesta tela'));
             async function comPolling(){
                 if(comPollRunning || Date.now()<comPollRetryAt)return;
@@ -16319,6 +16366,7 @@ function portalStart(host){
         ])
     )
     html_painel = html_painel.replace("__COM_VISUAL_CSS__", COM_VISUAL_CSS)
+    html_painel = html_painel.replace("__COM_MODELO_JS__", COM_MODELO_JS)
     html_painel = html_painel.replace("__COM_MEGAFONE_HTML__", COM_MEGAFONE_HTML)
     html_painel = html_painel.replace("__MASCOTE_COMUNICADO_DATA_URI__", _imagem_data_uri("mascote_comunicado.webp"))
     components.html(html_painel, height=960, scrolling=False)

@@ -7,6 +7,7 @@ import re
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
@@ -40,6 +41,7 @@ class Supabase:
         self.auditoria_no_ar = True
         self.senhas = []
         self.pedidos = []
+        self.comunicados = []
 
     def __call__(self, pedido, *_, **__):
         url = urlparse(pedido.full_url)
@@ -64,6 +66,9 @@ class Supabase:
             raise URLError("auditoria fora do ar")
         elif url.path == "/rest/v1/sim_comunicados_admins":
             resposta = [{"user_id": USUARIO}] if self.administra else []
+        elif url.path == "/rest/v1/sim_comunicados" and pedido.get_method() == "POST":
+            self.comunicados.append(json.loads(pedido.data))
+            resposta = self.comunicados[-1:]
         elif url.path == "/rest/v1/monitor_profiles":
             if pedido.get_method() == "PATCH":
                 self.linha = {**self.linha, **json.loads(pedido.data)}
@@ -214,6 +219,40 @@ class MainAppTest(AppTestCase):
             self.assertEqual((RAIZ / "scripts/assets" / nome).read_bytes()[8:12], b"WEBP", nome)
         for nome in servidas:
             self.assertTrue((RAIZ / "static" / nome).is_file(), nome)
+
+    def comunicado(self, app, botao, **campos):
+        for nome, valor in campos.items():
+            campo = next(c for c in [*app.text_input, *app.text_area, *app.date_input] if c.key == f"com_{nome}")
+            campo.set_value(valor)
+        next(b for b in app.button if b.label == botao).click().run()
+        self.assertFalse(app.exception, app.exception)
+        return [erro.value for erro in app.error]
+
+    def test_event_and_notice_keep_everything_in_the_message(self):
+        servidor = Supabase()
+        app = self.entrar(servidor)
+        app.button(key="cfg_link_comunicados").click().run()
+        self.sem_erro(app)
+        enviar = "Enviar agora para todos os monitores"
+        self.assertEqual(len(self.comunicado(app, enviar)), 1)  # vazio não sai
+        self.assertEqual(len(self.comunicado(app, enviar, titulo="Melhorias no Fluxus")), 1)  # evento sem data não sai
+        self.assertEqual(servidor.comunicados, [])
+
+        dia = date(date.today().year + 1, 11, 5)
+        campos = {"titulo": "Melhorias no Fluxus", "data": dia, "horario": "17h", "local": "Google Meet", "corpo": "Com o **Jorge**.", "saudacao": "Boa tarde!"}
+        self.assertEqual(self.comunicado(app, "Pré-visualizar", **campos), [])
+        self.assertEqual(servidor.comunicados, [], "a prévia não pode enviar")
+        self.assertTrue(any("Google Meet" in quadro.proto.srcdoc for quadro in app.get("iframe")))
+        self.assertEqual(self.comunicado(app, enviar, **campos), [])
+        self.assertEqual(servidor.comunicados[0]["titulo"], "Melhorias no Fluxus")
+        semana = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")[dia.weekday()]
+        self.assertEqual(servidor.comunicados[0]["mensagem"], (
+            f"**Evento** · Boa tarde!\n**Data:** {semana}, 5 de novembro de {dia.year}\n**Horário:** 17h\n**Local:** Google Meet\n\n"
+            "Com o **Jorge**.\n\n**Contamos com a participação de todos!**"))
+
+        app.radio(key="com_tipo").set_value("Recado").run()
+        self.assertEqual(self.comunicado(app, enviar, titulo="Aviso", corpo="Texto do aviso.", saudacao="", fechamento=""), [])
+        self.assertEqual(servidor.comunicados[1]["mensagem"], "**Recado**\n\nTexto do aviso.")
 
 
 if __name__ == "__main__":

@@ -184,3 +184,109 @@
     .com-card:not(.com-has-image) .com-art img { max-height: min(112px, 24vh); }
     .com-footer-status { padding-left: 0; border-left: 0; }
 }
+
+/* Modelos Evento e Recado. --px é 1 pixel do desenho em 1920×1080; --escala e --titulo vêm de comunicado_modelo.js. */
+.com-card:not(.com-modelo) :is(.com-saudacao, .com-blocos, .com-fechamento) { display: none; }
+
+.com-card.com-modelo {
+    --px: min(100vw / 1920, 100vh / 1080);
+    --letra: calc(var(--px) * var(--escala, 1));
+    width: calc(var(--px) * 1760);
+    max-width: none;
+    min-height: calc(var(--px) * 900);
+    max-height: calc(var(--px) * 1010);
+    border-radius: calc(var(--px) * 32);
+}
+.com-preview:has(.com-modelo) { padding: 0; min-height: 100vh; display: grid; place-items: center; }
+.com-preview .com-card.com-modelo { --px: min(100vw / 1800, 100vh / 1030); }
+.com-modelo::before { display: none; }
+
+.com-modelo .com-card-inner {
+    flex: 1 1 auto;
+    display: flex;
+    padding: calc(var(--px) * 44) calc(var(--px) * 72);
+}
+.com-modelo .com-copy {
+    flex: 1;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: calc(var(--letra) * 36);
+}
+.com-modelo .com-head { justify-content: flex-start; gap: calc(var(--px) * 16) calc(var(--px) * 28); }
+.com-modelo:not(.com-has-image) .com-head { min-height: calc(var(--px) * 150); padding-right: calc(var(--px) * 230); }
+.com-modelo .com-label { padding: .5em .86em; font-size: calc(var(--px) * 28); }
+.com-modelo .com-label .com-symbol { display: none; }
+.com-modelo .com-saudacao { color: #0c5378; font-size: calc(var(--px) * 36); font-weight: 600; }
+
+.com-modelo:not(.com-has-image) .com-art {
+    position: absolute;
+    top: calc(var(--px) * 36);
+    right: calc(var(--px) * 72);
+    height: calc(var(--px) * 170);
+}
+.com-modelo:not(.com-has-image) .com-art::before { display: none; }
+.com-modelo:not(.com-has-image) .com-art img { width: auto; max-width: none; height: calc(var(--px) * 170); max-height: none; }
+
+.com-modelo .com-title {
+    margin: 0;
+    font-size: calc(var(--letra) * var(--titulo, 1) * 108);
+    line-height: 1.08;
+    text-wrap: balance;
+}
+.com-modelo:has(.com-bloco) .com-title { font-size: calc(var(--letra) * var(--titulo, 1) * 92); }
+.com-modelo .com-message { max-height: none; overflow: visible; font-size: calc(var(--letra) * 50); line-height: 1.38; text-wrap: pretty; }
+.com-modelo:has(.com-bloco) .com-message { font-size: calc(var(--letra) * 40); }
+.com-modelo .com-message[hidden], .com-modelo .com-blocos[hidden] { display: none; }
+
+.com-modelo .com-blocos { display: flex; gap: calc(var(--px) * 24); }
+.com-modelo .com-bloco {
+    flex: 1 1 auto;
+    min-width: min-content;
+    padding: calc(var(--letra) * 26) calc(var(--px) * 32);
+    border-radius: calc(var(--px) * 22);
+    background: #0a4a78;
+    color: #fff;
+}
+.com-modelo .com-bloco-rotulo { display: flex; align-items: center; gap: .44em; color: #c9f1f0; font-size: calc(var(--letra) * 32); font-weight: 600; }
+.com-modelo .com-bloco svg { flex: none; width: 1.12em; height: 1.12em; }
+.com-modelo .com-bloco strong {
+    display: block;
+    margin-top: .14em;
+    font-size: calc(var(--letra) * var(--bloco, 1) * 72);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.08;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+}
+.com-modelo .com-bloco-data strong { white-space: nowrap; }
+
+.com-modelo .com-footer { position: relative; padding: calc(var(--px) * 22) calc(var(--px) * 72) calc(var(--px) * 32); }
+.com-modelo .com-fechamento { order: -1; color: #0b3970; font-size: calc(var(--px) * 32); font-weight: 700; }
+.com-modelo .com-footer-left { font-size: calc(var(--px) * 24); font-weight: 500; }
+.com-modelo .com-footer-left .com-symbol, .com-modelo .com-footer-text { display: none; }
+.com-modelo .com-footer-right { position: absolute; inset: auto 0 0; width: 100%; }
+.com-modelo .com-progress { height: calc(var(--px) * 10); border-radius: 0; }
+/* O botão do som só aparece quando o navegador pede um clique. */
+.com-modelo:not(.com-som-bloqueado) #com-audio-btn { display: none; }
+
+.com-card.com-modelo.com-has-image .com-card-inner { display: grid; grid-template-columns: minmax(0, 48fr) minmax(0, 52fr); gap: calc(var(--px) * 48); padding: calc(var(--px) * 44) calc(var(--px) * 60); }
+.com-card.com-modelo.com-has-image .com-title { font-size: calc(var(--letra) * var(--titulo, 1) * 72); }
+.com-modelo.com-has-image .com-message { font-size: calc(var(--letra) * 38); }
+.com-modelo.com-has-image .com-blocos { flex-direction: column; gap: calc(var(--px) * 14); }
+.com-modelo.com-has-image .com-bloco { padding: calc(var(--letra) * 14) calc(var(--px) * 28); }
+.com-modelo.com-has-image .com-bloco strong { font-size: calc(var(--letra) * 48); }
+
+@media (max-width: 760px) {
+    .com-card.com-modelo, .com-preview .com-card.com-modelo { --px: .46px; width: 100%; min-height: 0; max-height: 92vh; }
+    .com-preview .com-card.com-modelo { max-height: none; }
+    .com-modelo .com-card-inner, .com-card.com-modelo.com-has-image .com-card-inner { padding: 18px; }
+    .com-modelo .com-label { font-size: 10px; white-space: nowrap; }
+    .com-modelo .com-bloco { min-width: 0; }
+    .com-modelo .com-bloco-data strong { white-space: normal; }
+    .com-card.com-modelo.com-has-image .com-card-inner { grid-template-columns: 1fr; }
+    .com-modelo .com-blocos { flex-direction: column; }
+    .com-modelo .com-footer { padding: 12px 18px 16px; }
+}
