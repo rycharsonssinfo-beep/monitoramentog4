@@ -140,6 +140,8 @@
 
 /* Quem falta: só pelo botão */
 .sim-faltam header { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.sim-faltam h2 { white-space: nowrap; }
+.sim-faltam .sim-selo { margin-left: 12px; padding: 3px 12px 4px; font-size: 18px; }   /* cabe ao lado das setas e da pausa */
 .sim-faltam header p { margin-top: 4px; font-size: 24px; color: var(--tinta-2); }
 .sim-paginas { flex: none; display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 500; color: var(--tinta-2); }
 .sim-paginas .sim-botao { width: 52px; padding: 0 0 4px; font-size: 32px; line-height: 1; }
@@ -218,7 +220,7 @@
 .sim-fone .sim-legenda .sim-fraca { font-size: 14px; }
 .sim-fone .sim-botao { min-height: 44px; padding: 0 14px; font-size: 16px; }
 .sim-fone .sim-botoes { order: 5; grid-column: 1 / -1; margin-top: 16px; }
-.sim-fone .sim-selo { margin-left: 10px; padding: 2px 10px 3px; font-size: 13px; vertical-align: 2px; }
+.sim-fone .sim-bloco .sim-selo { margin-left: 10px; padding: 2px 10px 3px; font-size: 13px; vertical-align: 2px; }
 .sim-fone .sim-listas { position: static; padding: 20px 16px 28px; }
 .sim-fone .sim-bloco h2 { font-size: 20px; }
 .sim-fone .sim-bloco > p { font-size: 15px; }

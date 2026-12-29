@@ -345,8 +345,8 @@ const SimTela = (() => {
             paginas = Math.max(1, Math.ceil(pendentes.length / porPagina)); pagina = (pagina + paginas) % paginas;
             const visiveis = fone ? pendentes : pendentes.slice(pagina * porPagina, (pagina + 1) * porPagina);
             const linhas = Math.min(porPagina / 2, Math.ceil(pendentes.length / 2));
-            return `<div class="sim-bloco sim-faltam"><header><div><h2>Quem ainda não enviou</h2>
-                    <p>${conta.faltam === 1 ? '1 entidade' : `${conta.faltam} entidades`} em ${pendentes.length === 1 ? '1 município' : `${pendentes.length} municípios`}${selo()}</p></div>${paginas > 1 && !fone
+            return `<div class="sim-bloco sim-faltam"><header><div><h2>Quem ainda não enviou${selo()}</h2>
+                    <p>${conta.faltam === 1 ? '1 entidade' : `${conta.faltam} entidades`} em ${pendentes.length === 1 ? '1 município' : `${pendentes.length} municípios`}</p></div>${paginas > 1 && !fone
                 ? `<div class="sim-paginas"><button type="button" class="sim-botao" data-pagina="-1" aria-label="Página anterior">‹</button><span>${pagina + 1} de ${paginas}</span><button type="button" class="sim-botao" data-pagina="1" aria-label="Próxima página">›</button><button type="button" class="sim-botao sim-pausa" data-pausa aria-pressed="${pausado}" aria-label="Pausar a troca de páginas" title="${pausado ? 'Continuar a troca de páginas' : 'Pausar a troca de páginas'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${pausado ? 'M7 4v16l13-8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'}"/></svg></button></div>` : ''}</header>
                 <ul style="--linhas:${linhas}">${visiveis.map(p => `<li data-codigo="${p.codigo}">${amostra(p.situacao, listras)}<div><b>${escapa(p.nome)}</b><span>${p.faltam}</span></div></li>`).join('')}</ul></div>`;
         }
