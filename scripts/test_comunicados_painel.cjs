@@ -43,7 +43,7 @@ const realDate = Date;
 env.Date = class extends realDate {static now(){return today;}};
 vm.createContext(env);
 vm.runInContext([
-    extract('function comOcorrencia(', 'function comRenderTexto('),
+    extract('function comOcorrencia(', '__COM_MODELO_JS__'),
     extract('function comUrlPainel(', 'function comLimparMidias('),
     extract('async function comPolling(', 'function enqueueSimAlert('),
 ].join('\n'), env);
