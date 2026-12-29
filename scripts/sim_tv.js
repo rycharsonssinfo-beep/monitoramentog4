@@ -12,7 +12,7 @@ const simSoGrupo = (() => { try { return localStorage.getItem(simGrupoKey) === '
 function simTrocouGrupo(so) {
     try { localStorage.setItem(simGrupoKey, so ? 'contabilidade' : 'todas'); } catch (e) {}
     renderCompactState();
-    log(`Tela do SIM: ${so ? 'só contabilidade' : 'todas as entidades'}`);
+    log(`Tela do SIM: ${so ? 'contabilidade' : 'todas as entidades'}`);
 }
 const simNova = SimTela.criar({ ...simTelaCfg, grupo: simAlertSettings.contabilidade ?? [], soGrupo: simSoGrupo, aoTrocarGrupo: simTrocouGrupo, mapa: SIM_MAPA, mascote: { ...simTelaCfg.mascote, reserva: simAlertSettings.mascot } });
 
@@ -66,7 +66,7 @@ function simFaixa() {
     const alerta = simNova.emCena, sim = simNaTela(), nova = sim && simNovaVisivel();
     if (!alerta && !sim) return false;
     if (alerta) compactPanelName.textContent = 'Nova entrega do SIM';
-    else if (nova) compactPanelName.textContent = simNova.dados.titulo() + (simNova.dados.soGrupo ? ' · Só contabilidade' : '');
+    else if (nova) compactPanelName.textContent = simNova.dados.titulo() + (simNova.dados.soGrupo ? ' · Contabilidade' : '');
     const leitura = nova ? simLeitura() : sim && simModo === 'novo' ? { nivel: 'delayed', texto: simMotivo() } : null;
     compactPanelState.hidden = !leitura || !settings.showStatus;
     if (leitura) { compactPanelState.dataset.level = leitura.nivel; compactPanelState.textContent = leitura.texto; }

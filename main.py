@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.62.1: o botão "Ver só contabilidade" passa a se chamar "Contabilidade".
 # 3.62.0: botão "Ver só contabilidade" na tela do SIM, com o grupo lido da planilha nas Configurações.
 # 3.61.4: lista do SIM de 11/2026 com a leitura de 29/12, 07:43 (120 de 193).
 # 3.61.3: lista do SIM de 11/2026 atualizada pela API de Dados Abertos do TCE (117 de 193).
@@ -161,7 +162,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.62.0"
+APP_VERSION = "3.62.1"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -4555,8 +4556,8 @@ def _ler_entregas_sim(paineis, cfg, espera=0):
 
 
 def _grupo_contabilidade(sim_alerts):
-    """Configurações > SIM: quem entra no botão "Ver só contabilidade" da tela do SIM."""
-    st.markdown("**Botão “Ver só contabilidade” na tela do SIM**")
+    """Configurações > SIM: quem entra no botão "Contabilidade" da tela do SIM."""
+    st.markdown("**Botão “Contabilidade” na tela do SIM**")
     st.caption("Envie a planilha de clientes e sistemas (.xlsx). Entram as prefeituras, câmaras e previdências marcadas na coluna CONT. A planilha não é guardada, só a lista de quem entra.")
     planilha = st.file_uploader("Planilha de clientes e sistemas", type=["xlsx"], key="sim_planilha_contabilidade", max_upload_size=5)
     acompanhadas = sim_painel.acompanhadas(sim_painel.lista_base(*_sim_api_competencia(sim_alerts)))
@@ -8384,6 +8385,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.62.1 – Botão Contabilidade (29/12/2026):** o botão **Ver só contabilidade**, na tela nova do SIM, passa a se chamar **Contabilidade**.
+
                 **3.62.0 – SIM só com a contabilidade (29/12/2026):** o botão **Ver só contabilidade**, na tela nova do SIM, mostra apenas as prefeituras, câmaras e previdências que têm o sistema de contabilidade: mapa, totais, últimas entregas e quem falta passam a contar só esse grupo. A escolha fica guardada em cada TV e o alerta continua valendo para todas as entidades. Para o botão aparecer, envie a planilha de clientes em **Configurações > Alerta de Nova Entrega SIM**.
 
                 **3.61.4 – Entregas do SIM em dia (29/12/2026):** a lista de 11/2026 foi refeita às 07:43 com os dados abertos do Tribunal de Contas: 120 de 193 entidades. Entram Câmara de Acaraú, Câmara de Coreaú e Prefeitura de Itapiúna, que chegaram com o robô desligado e por isso aparecem sem data.

@@ -301,7 +301,7 @@ const SimTela = (() => {
             botao.hidden = !conta.faltam;
             botao.textContent = pede ? 'Voltar às entregas' : 'Ver quem falta';
             grupo.hidden = !dados.temGrupo;
-            grupo.textContent = dados.soGrupo ? 'Ver todas as entidades' : 'Ver só contabilidade';
+            grupo.textContent = dados.soGrupo ? 'Ver todas as entidades' : 'Contabilidade';
             um('.sim-listas').innerHTML = pede && !aberto ? desenhaFaltam(municipios, conta)
                 : (aberto ? desenhaAberto(municipios.get(aberto), ultimas, agora) : desenhaEntregas(municipios, ultimas.slice(0, recentes), agora)) + desenhaRodape(conta, ultimas, agora);
         }
@@ -315,7 +315,7 @@ const SimTela = (() => {
             return `<div class="sim-destaque"${clicavel ? ` data-codigo="${codigo}"` : ''}>${recorte}<div><strong style="--letra:${Math.max(40, Math.min(66, Math.floor(1000 / nome.length)))}px">${escapa(nome)}</strong><p>${detalhe}</p></div></div>`;
         }
 
-        const selo = () => dados.soGrupo ? '<em class="sim-selo">Só contabilidade</em>' : '';
+        const selo = () => dados.soGrupo ? '<em class="sim-selo">Contabilidade</em>' : '';
 
         function desenhaEntregas(municipios, ultimas, agora) {
             const [nova, ...outras] = ultimas, titulo = `<div class="sim-bloco sim-chegaram"><h2>Últimas entregas${selo()}</h2>`;
