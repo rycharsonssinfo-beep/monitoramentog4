@@ -1,17 +1,20 @@
 """Dados da tela do SIM: quem já enviou, quem falta e uma leitura só, no servidor, para todas as telas.
 
-A fonte continua sendo a Consulta TCE. O servidor do painel lê a mesma API que a página dela usa, no máximo uma vez por
+A fonte é o registro que o robô novo grava no Supabase (sim_competencias). Sem ele, vale a Consulta TCE: o servidor do painel lê a mesma API que a página dela usa, no máximo uma vez por
 minuto e fora da abertura da página, e entrega às TVs só o necessário: município, tipo de entidade e se já enviou.
 """
 
+import io
 import json
 import re
 import threading
 import time
 import unicodedata
+import zipfile
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
+from xml.etree import ElementTree
 
 FUSO_CEARA = timezone(timedelta(hours=-3))
 MAPA_CEARA = Path(__file__).with_name("scripts") / "assets" / "mapa_ceara.json"
@@ -145,6 +148,48 @@ def competencia_anterior(ano, mes):
     return (ano, mes - 1) if mes > 1 else (ano - 1, 12)
 
 
+# ---------- registros do robô novo ----------
+def _do_robo(competencia, registro, lido):
+    """Confere um registro de sim_competencias. "lido" vem da coluna: o de dentro do registro só muda com o registro."""
+    municipios = registro.get("municipios")
+    if competencia != f"{registro.get('ano')}-{registro.get('mes'):02d}" or not municipios \
+            or not all(re.fullmatch(r"([PCIO][01])+", str(situacao)) for situacao in municipios.values()):
+        raise ValueError(f"Registro de {competencia} fora do formato")
+    return {
+        "ano": registro["ano"], "mes": registro["mes"], "lido": int(datetime.fromisoformat(lido).timestamp()), "municipios": municipios,
+        "entregas": [[codigo, tipo, int(segundos), int(tem_hora)] for codigo, tipo, segundos, tem_hora in registro.get("entregas", [])],
+        "nomes": registro.get("nomes", {}),
+    }
+
+
+def registros_do_robo(pedir, competencias, guardados):
+    """{(ano, mes): retrato} do que o robô gravou. `pedir(filtros)` consulta sim_competencias.
+
+    Primeiro vem só a data de cada linha; o registro inteiro é baixado quando mudou, para poupar o Supabase.
+    """
+    def chaves(lista):
+        return f"in.({','.join(lista)})"
+
+    linhas = {linha["competencia"]: linha for linha in pedir({
+        "select": "competencia,lido,atualizado_em", "competencia": chaves(f"{ano}-{mes:02d}" for ano, mes in competencias)})}
+    mudaram = [c for c, linha in linhas.items() if guardados.get(c, {}).get("atualizado_em") != linha["atualizado_em"]]
+    if mudaram:
+        guardados.update({linha["competencia"]: linha for linha in pedir({
+            "select": "competencia,registro,atualizado_em", "competencia": chaves(mudaram)})})
+    return {tuple(map(int, c.split("-"))): _do_robo(c, guardados[c]["registro"], linha["lido"]) for c, linha in linhas.items() if c in guardados}
+
+
+def mais_completo(registro, base):
+    """O registro do robô com as horas que só a lista conferida tem. Sem registro, ou com um mais velho que ela, a lista."""
+    if not registro or not base or base.get("zerada"):
+        return registro or base
+    if registro["lido"] < base["lido"]:
+        return base
+    com_hora = {(codigo, tipo) for codigo, tipo, *_ in registro["entregas"]}
+    faltavam = [e for e in base["entregas"] if (e[0], e[1]) not in com_hora and _enviadas(registro["municipios"].get(e[0], "")).get(e[1])]
+    return {**registro, "entregas": sorted(registro["entregas"] + faltavam, key=lambda e: -e[2])[:MAXIMO_DE_ENTREGAS]}
+
+
 def _enviadas(situacao):
     """{"P": 1, "C": 0}: quantas entidades de cada tipo já enviaram."""
     contagem = {}
@@ -172,16 +217,107 @@ def com_novidades(anterior, atual):
     return {**atual, "entregas": sorted(entregas, key=lambda e: -e[2])[:MAXIMO_DE_ENTREGAS]}
 
 
+# ---------- grupo da contabilidade ----------
+_XLSX = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_OUTRO_ESTADO = re.compile(r"\b(pe|pernambuco|rn|rio grande do norte|pb|paraiba|pi|piaui)$")
+
+
+def _linhas_xlsx(arquivo):
+    """As linhas de cada aba, como {"A": texto}. Lê só valores, sem biblioteca a mais no servidor."""
+    with zipfile.ZipFile(io.BytesIO(arquivo)) as pacote:
+        if sum(item.file_size for item in pacote.infolist()) > 40_000_000:
+            raise ValueError("A planilha é grande demais")
+        nomes = pacote.namelist()
+        textos = []
+        if "xl/sharedStrings.xml" in nomes:
+            for item in ElementTree.fromstring(pacote.read("xl/sharedStrings.xml")):
+                textos.append("".join(parte.text or "" for parte in item.iter(f"{_XLSX}t")))
+        for nome in sorted(n for n in nomes if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)):
+            linhas = []
+            for linha in ElementTree.fromstring(pacote.read(nome)).iter(f"{_XLSX}row"):
+                celulas = {}
+                for celula in linha.iter(f"{_XLSX}c"):
+                    valor = celula.findtext(f"{_XLSX}v") or ""
+                    if celula.get("t") == "s" and valor:
+                        valor = textos[int(valor)]
+                    elif celula.get("t") == "inlineStr":
+                        valor = "".join(parte.text or "" for parte in celula.iter(f"{_XLSX}t"))
+                    celulas[re.sub(r"\d", "", celula.get("r", ""))] = valor.strip()
+                linhas.append(celulas)
+            yield linhas
+
+
+def contabilidade_da_planilha(arquivo):
+    """{("2309508", "P"): True} para cada prefeitura, câmara e previdência do Ceará na planilha de clientes.
+
+    A coluna com o título CONT diz quem tem a contabilidade. Uma entidade em duas linhas vale se uma delas tiver.
+    """
+    try:
+        abas = list(_linhas_xlsx(arquivo))
+    except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, IndexError) as erro:
+        raise ValueError("O arquivo não é uma planilha do Excel (.xlsx)") from erro
+    for linhas in abas:
+        titulos = linhas[0] if linhas else {}
+        coluna = next((letra for letra, texto in titulos.items() if sem_acento(texto) in ("cont", "contabilidade")), "")
+        if coluna:
+            break
+    else:
+        raise ValueError("Nenhuma aba tem a coluna CONT na primeira linha")
+    por_tamanho = sorted(((nome, codigo) for codigo, nome in _municipios().items()), key=lambda m: -len(m[0]))
+    por_tamanho = [(grafia, codigo_municipio(nome=nome)) for grafia, nome in OUTRAS_GRAFIAS.items()] + por_tamanho
+    achadas = {}
+    for linha in linhas[1:]:
+        nome = sem_acento(linha.get("A"))
+        nome = re.sub(r"\bpm\b", "prefeitura", re.sub(r"\bcm\b", "camara", nome))
+        tipo = tipo_entidade(nome)
+        codigo = next((c for municipio, c in por_tamanho if f" {municipio} " in f" {nome} "), "")
+        if tipo == "O" or not codigo or nome.startswith("total ") or _OUTRO_ESTADO.search(nome):
+            continue
+        tem = linha.get(coluna, "") not in ("", "0")
+        achadas[codigo, tipo] = achadas.get((codigo, tipo), False) or tem
+    if not any(achadas.values()):
+        raise ValueError("Nenhuma prefeitura, câmara ou previdência do Ceará está marcada na coluna CONT")
+    return achadas
+
+
+def grupo_compacto(entidades):
+    """[("2309508", "P"), ("2309508", "C")] vira ["2309508PC"], o formato guardado na configuração."""
+    tipos = {}
+    for codigo, tipo in entidades:
+        tipos.setdefault(codigo, set()).add(tipo)
+    return [codigo + "".join(tipo for tipo in "PCIO" if tipo in tipos[codigo]) for codigo in sorted(tipos)]
+
+
+def abrir_grupo(grupo):
+    """O caminho de volta: o conjunto de (município, tipo)."""
+    return {(texto[:7], tipo) for texto in grupo for tipo in texto[7:]}
+
+
+def normalizar_grupo(grupo):
+    return [texto for texto in grupo if isinstance(texto, str) and re.fullmatch(r"23\d{5}[PCIO]{1,4}", texto)] if isinstance(grupo, list) else []
+
+
+def acompanhadas(retrato_):
+    """O conjunto de (município, tipo) de um retrato."""
+    return {(codigo, tipo) for codigo, situacao in (retrato_ or {}).get("municipios", {}).items() for tipo in re.findall(r"[PCIO]", situacao)}
+
+
+def nome_municipio(codigo):
+    dados = json.loads(MAPA_CEARA.read_text(encoding="utf-8"))["municipios"]
+    return dados[codigo][0] if codigo in dados else codigo
+
+
 class LeitorSim:
     """Uma leitura por minuto, dividida por todas as telas. Depois de falhas seguidas, espera mais para tentar de novo."""
 
     def __init__(self, intervalo=60):
         self.intervalo = intervalo
         self.sessao = {}  # token da API, reaproveitado entre as leituras
+        self.registros = {}  # últimos registros baixados do robô
         self._trava = threading.Lock()
         self._leituras = {}
 
-    def ler(self, chave, buscar, espera=0, intervalo=None):
+    def ler(self, chave, buscar, espera=0, intervalo=None, juntar=com_novidades):
         """Devolve (retrato, erro) sem esperar a rede; só a primeira leitura pode aguardar até `espera` segundos."""
         with self._trava:
             leitura = self._leituras.get(chave)
@@ -191,20 +327,20 @@ class LeitorSim:
                 leitura = self._leituras[chave] = {"retrato": None, "erro": "", "falhas": 0, "proxima": 0, "lendo": None}
             if leitura["lendo"] is None and time.monotonic() >= leitura["proxima"]:
                 leitura["lendo"] = threading.Event()
-                threading.Thread(target=self._buscar, args=(leitura, buscar, intervalo or self.intervalo), name="ss_sim", daemon=True).start()
+                threading.Thread(target=self._buscar, args=(leitura, buscar, intervalo or self.intervalo, juntar), name="ss_sim", daemon=True).start()
             lendo = leitura["lendo"]
         if espera and lendo and not leitura["retrato"]:
             lendo.wait(espera)
         return leitura["retrato"], leitura["erro"]
 
-    def _buscar(self, leitura, buscar, intervalo):
+    def _buscar(self, leitura, buscar, intervalo, juntar):
         try:
             novo, erro = buscar(), ""
         except Exception as falha:  # a TV mostra o motivo; nada aqui pode derrubar as próximas leituras
             novo, erro = None, str(falha)[:180] or type(falha).__name__
         with self._trava:
             if novo:
-                leitura["retrato"] = com_novidades(leitura["retrato"], novo)
+                leitura["retrato"] = juntar(leitura["retrato"], novo)
             leitura["erro"] = erro
             leitura["falhas"] = leitura["falhas"] + 1 if erro else 0
             leitura["proxima"] = time.monotonic() + intervalo * min(5, max(1, leitura["falhas"]))

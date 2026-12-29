@@ -6,10 +6,13 @@ Tela própria das entregas do SIM (v3.60.0, 24/12/2026), no lugar da página da 
 
 | Dado | Origem | Frequência |
 |---|---|---|
-| Quem enviou e quem falta | API da Consulta TCE, lida pelo servidor do painel (`sim_painel.LeitorSim`) | uma leitura por minuto, dividida por todas as telas |
+| Quem enviou e quem falta | `sim_competencias`, no Supabase: um registro por mês, gravado pelo robô novo, que lê a API de Dados Abertos do TCE | o servidor confere a data a cada minuto, para todas as telas, e só baixa o registro que mudou |
+| O mesmo, sem registro do robô novo | API da Consulta TCE, lida pelo servidor do painel (`sim_painel.LeitorSim`), ou a lista conferida à mão | uma leitura por minuto, dividida por todas as telas |
 | Alerta e hora das últimas entregas | robô do SIM, pelo Supabase (Realtime, com consulta de reserva) | na hora |
 | Contornos dos municípios | `scripts/assets/mapa_ceara.json` (IPECE 2026, os 184 em um só desenho) | fixo |
 
+- O registro do robô novo toma o lugar das outras fontes quando existe e é mais novo que a lista conferida (`sim_painel.mais_completo`). Da lista ficam só as horas que o registro não tem. Entrega que chegou com o robô parado vem no registro sem hora: conta nos totais, sem data e sem alerta.
+- A TV pede todas as colunas de `sim_monitor_events`, então o painel funciona antes e depois de a coluna `competencia` existir. Sem a tabela `sim_competencias`, seguem as outras fontes.
 - O servidor usa as credenciais de `st.secrets["sim_api"]`; a TV recebe só município, tipo de entidade e se enviou. Nenhuma credencial vai ao navegador.
 - A leitura chega à TV por um fragmento do Streamlit a cada 15 s, que fica fora do iframe da TV e só envia uma mensagem a ela. A tela cheia, a pausa e a rotação não são afetadas.
 - Uma entrega avisada pelo robô conta na hora. Se a Consulta TCE não a confirmar em 10 minutos, vale a leitura.
@@ -21,9 +24,13 @@ Tela própria das entregas do SIM (v3.60.0, 24/12/2026), no lugar da página da 
 - **Mapa** sobre fundo azul escuro: completo em verde-água, em parte listrado, sem envio em azul e não acompanhado quase no tom do fundo. São as cores da 3.60.1, que o usuário pediu de volta em 28/12/2026, depois de ver a versão de fundo branco (3.61.0) no painel.
 - **Últimas entregas:** a mais nova em destaque, com o recorte do município, e as oito anteriores.
 - **Entregas por dia**, nos últimos 14 dias. Só aparece quando pelo menos 90% das entregas têm data; com menos, o gráfico enganaria, e o andamento por tipo ocupa a largura toda.
-- **Ver quem falta** (botão embaixo da legenda): troca as entregas pela lista de quem não enviou, e o mapa pinta de amarelo só esses municípios (listrado, se já enviaram em parte). As páginas passam a cada 8 s, ou pelas setas. Na TV a tela volta às entregas depois de 1 minuto sem uso; no celular, quando a pessoa tocar em **Voltar às entregas**. Enquanto a lista está aberta, a rotação dos painéis espera.
+- **Ver quem falta** (botão embaixo da legenda): troca as entregas pela lista de quem não enviou, e o mapa pinta de amarelo só esses municípios (listrado, se já enviaram em parte). As páginas passam a cada 8 s, ou pelas setas, e o botão de pausa ao lado delas segura a página. A lista só sai com **Voltar às entregas** (pedido do usuário, 29/12/2026): continua aberta depois de um alerta e quando o rodízio volta a este painel. O rodízio dos painéis espera 1 minuto depois do último clique e então segue, para a lista esquecida aberta não esconder os outros painéis.
+- **Contabilidade** (segundo botão; o nome foi pedido pelo usuário em 29/12/2026): a tela inteira passa a contar só as entidades que têm o sistema de contabilidade: mapa, totais, últimas entregas, entregas por dia e quem falta. Os outros municípios ficam no tom de "fora do grupo". A TV fica assim até alguém tocar em **Ver todas as entidades**, e a escolha é guardada em cada navegador (`monitor_ss_sim_grupo_v362`).
+  - O filtro é por entidade, não por município: se só a prefeitura tem o sistema, a câmara fica fora.
+  - O grupo vem da planilha de clientes, enviada em **Configurações > Alerta de Nova Entrega SIM** (coluna CONT). Fica em `sim_alerts.contabilidade`, no banco, como `["2309508PC"]`. **O repositório é público: não gravar aqui a planilha nem a lista.** Sem grupo, o botão não aparece. Depois de trocar o grupo, recarregar a TV (F5).
+  - O alerta continua para todas as entidades. Quando a entrega é de fora do grupo, os números do alerta são os de todas. "Município completo" também considera todas as entidades do município.
 
-- **Ver novembro** (o nome é o do mês anterior): mostra a competência anterior, aberta em quem ficou devendo. **Ver quem enviou** troca para as entregas dela. Volta sozinha ao mês atual depois de 1 minuto sem uso (só na TV) ou quando chega um alerta. Sem lista do mês anterior, o botão não aparece.
+- **Ver novembro** (o nome é o do mês anterior): mostra a competência anterior, aberta em quem ficou devendo. **Ver quem enviou** troca para as entregas dela. Volta sozinha ao mês atual depois de 1 minuto sem uso (só na TV), ao trocar de painel ou quando chega um alerta, a não ser com a página em pausa. Vale junto com **Contabilidade**. Sem lista do mês anterior, o botão não aparece.
 
 ## Virada do mês
 

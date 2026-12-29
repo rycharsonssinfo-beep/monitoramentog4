@@ -118,7 +118,10 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
-# 3.62.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão, avisa quando o robô para e destaca o município completo.
+# 3.64.0: a tela do SIM vira o mês sozinha, mostra o mês anterior por um botão, avisa quando o robô para, destaca o município completo e lê os meses gravados pelo robô novo.
+# 3.63.0: pausa nas páginas de quem falta, e a lista fica aberta até alguém voltar às entregas.
+# 3.62.1: o botão "Ver só contabilidade" passa a se chamar "Contabilidade".
+# 3.62.0: botão "Ver só contabilidade" na tela do SIM, com o grupo lido da planilha nas Configurações.
 # 3.61.4: lista do SIM de 11/2026 com a leitura de 29/12, 07:43 (120 de 193).
 # 3.61.3: lista do SIM de 11/2026 atualizada pela API de Dados Abertos do TCE (117 de 193).
 # 3.61.2: senha provisória em uma janela na frente da tela de usuários; confirmações visíveis em qualquer ponto da página.
@@ -161,7 +164,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.62.0"
+APP_VERSION = "3.64.0"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -2972,6 +2975,7 @@ def sim_alerts_padrao():
         "title_template": "Nova entrega SIM confirmada",
         "partial_title_template": "SIM do município {municipio} parcialmente entregue",
         "deadline_title_template": "SIM do município {municipio} ainda não foi entregue",
+        "contabilidade": [],  # ["2309508PC"]: código do município e tipos de entidade com o sistema de contabilidade
     }
 
 
@@ -3013,6 +3017,7 @@ def normalizar_sim_alerts(raw):
         "title_template": _template("title_template"),
         "partial_title_template": _template("partial_title_template"),
         "deadline_title_template": _template("deadline_title_template"),
+        "contabilidade": sim_painel.normalizar_grupo(raw.get("contabilidade")),
     }
 
 
@@ -3882,6 +3887,16 @@ def buscar_status_robo_supabase():
         return {"ok": False, "error": f"Supabase: {exc}", "status": None}
 
 
+def _pedir_registros_sim(filtros):
+    """Lê sim_competencias, onde o robô novo grava a situação de cada mês."""
+    req = Request(
+        f"{SUPABASE_URL.rstrip('/')}/rest/v1/sim_competencias?{urlencode(filtros)}",
+        headers={"apikey": SUPABASE_PUBLISHABLE_KEY, "Accept": "application/json", "User-Agent": PORTAL_USER_AGENT},
+    )
+    with urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read())
+
+
 def _sim_api_credentials():
     try:
         section = st.secrets.get("sim_api", {})
@@ -4539,9 +4554,16 @@ def _ler_entregas_sim(paineis, cfg, espera=0):
     competencia = _sim_api_competencia(cfg)
     passada = sim_painel.competencia_anterior(*competencia)
     base, anterior = (sim_painel.lista_base(*quando) if painel else None for quando in (competencia, passada))
+    leitor = _leitor_sim(APP_VERSION)
+    if painel:
+        # O registro já traz a hora de cada entrega: a que apareceu sem hora chegou com o robô parado.
+        registros = leitor.ler(("robo", *competencia), lambda: sim_painel.registros_do_robo(_pedir_registros_sim, (competencia, passada), leitor.registros),
+                               espera, juntar=lambda _, novos: novos)[0] or {}
+        anterior = sim_painel.mais_completo(registros.get(passada), anterior)
+        if registros.get(competencia):
+            return {"retrato": sim_painel.mais_completo(registros[competencia], base), "anterior": anterior, "erro": "", "configurado": True, "base": True}
     if not painel or not credenciais["configured"]:
         return {"retrato": base, "anterior": anterior, "erro": "", "configurado": bool(base), "base": bool(base)}
-    leitor = _leitor_sim(APP_VERSION)
 
     def buscar(ano, mes):
         do_mes = {**cfg, "competence_mode": "manual", "manual_year": ano, "manual_month": mes}
@@ -4555,6 +4577,38 @@ def _ler_entregas_sim(paineis, cfg, espera=0):
     if retrato:
         anterior = leitor.ler((painel["link"], *passada), lambda: buscar(*passada), intervalo=300)[0] or anterior
     return {"retrato": retrato or base, "anterior": anterior, "erro": erro, "configurado": True, "base": not retrato and bool(base)}
+
+
+def _grupo_contabilidade(sim_alerts):
+    """Configurações > SIM: quem entra no botão "Contabilidade" da tela do SIM."""
+    st.markdown("**Botão “Contabilidade” na tela do SIM**")
+    st.caption("Envie a planilha de clientes e sistemas (.xlsx). Entram as prefeituras, câmaras e previdências marcadas na coluna CONT. A planilha não é guardada, só a lista de quem entra.")
+    planilha = st.file_uploader("Planilha de clientes e sistemas", type=["xlsx"], key="sim_planilha_contabilidade", max_upload_size=5)
+    acompanhadas = sim_painel.acompanhadas(sim_painel.lista_base(*_sim_api_competencia(sim_alerts)))
+    if planilha:
+        try:
+            na_planilha = sim_painel.contabilidade_da_planilha(planilha.getvalue())
+        except ValueError as erro:
+            st.error(f"{erro}. O grupo em uso não mudou.")
+            return
+        com_sistema = {entidade for entidade, tem in na_planilha.items() if tem}
+        sim_alerts["contabilidade"] = sim_painel.grupo_compacto(com_sistema)
+        sem_linha = sorted(f"{sim_painel.nome_municipio(codigo)} ({dict(P='prefeitura', C='câmara', I='previdência').get(tipo, 'outra')})" for codigo, tipo in acompanhadas - set(na_planilha))
+        if sem_linha:
+            st.warning("Sem linha com este nome na planilha, ficam fora do grupo: " + ", ".join(sem_linha) + ".")
+    grupo = sim_painel.abrir_grupo(sim_alerts["contabilidade"])
+    if not grupo:
+        st.info("Sem grupo definido, o botão não aparece na TV.")
+        return
+    na_tela = grupo & acompanhadas if acompanhadas else grupo
+    texto = f"{len(na_tela)} entidades em {len({codigo for codigo, _ in na_tela})} municípios"
+    if planilha:
+        st.success(f"Grupo lido: {texto}. Já está salvo: na TV, recarregue a página (F5) para o botão aparecer.")
+    else:
+        st.success(f"Grupo em uso: {texto}.")
+        if st.button("Retirar o grupo e o botão", key="sim_contabilidade_retirar"):
+            sim_alerts["contabilidade"] = []
+            st.rerun()
 
 
 def _iframe_policy_from_headers(headers, final_url=""):
@@ -8165,6 +8219,8 @@ if not st.session_state.iniciado:
                 elif manual_test.get("error"):
                     st.error(f"Teste da conexão com o SIM: {manual_test.get('error')}")
 
+            _grupo_contabilidade(sim_alerts)
+
             st.markdown("**Teste do alerta**")
             direct_test_key = f"_sim_direct_tests_v341_{active_profile_id}"
             if st.button("Testar com a última entrega do robô", icon=":material/play_circle:", use_container_width=True, key="sim_direct_test_last_v318"):
@@ -8353,7 +8409,13 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
-                **3.62.0 – SIM: virada do mês, mês anterior e robô parado:** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito, quando o aviso do robô informa o mês. Se o robô parar ou perder o login, uma faixa vermelha diz desde quando não há leitura. O alerta destaca quando a última entidade fecha o município.
+                **3.64.0 – SIM: virada do mês, mês anterior e robô parado:** no dia 1º a tela passa sozinha para a competência nova, mesmo sem lista pronta: as entidades recomeçam sem envio e os avisos do robô vão marcando quem entregou. O botão com o nome do mês anterior mostra quem ficou devendo, e a TV volta sozinha depois de 1 minuto. A entrega atrasada dispara o alerta com o mês dela escrito, quando o aviso do robô informa o mês. Se o robô parar ou perder o login, uma faixa vermelha diz desde quando não há leitura. O alerta destaca quando a última entidade fecha o município. A lista de quem enviou passa a vir do robô novo, que lê os dados abertos do Tribunal de Contas: o que chega com ele parado entra na tela sem alerta.
+
+                **3.63.0 – Quem falta com pausa (29/12/2026):** na tela nova do SIM, a lista de quem falta ganhou um botão de **pausa** ao lado das setas, para ler uma página com calma, e só sai da tela quando alguém clica em **Voltar às entregas**. O alerta de nova entrega continua aparecendo por cima, e a lista volta depois dele. Com mais de um painel no rodízio, eles seguem passando 1 minuto depois do último clique.
+
+                **3.62.1 – Botão Contabilidade (29/12/2026):** o botão **Ver só contabilidade**, na tela nova do SIM, passa a se chamar **Contabilidade**.
+
+                **3.62.0 – SIM só com a contabilidade (29/12/2026):** o botão **Ver só contabilidade**, na tela nova do SIM, mostra apenas as prefeituras, câmaras e previdências que têm o sistema de contabilidade: mapa, totais, últimas entregas e quem falta passam a contar só esse grupo. A escolha fica guardada em cada TV e o alerta continua valendo para todas as entidades. Para o botão aparecer, envie a planilha de clientes em **Configurações > Alerta de Nova Entrega SIM**.
 
                 **3.61.4 – Entregas do SIM em dia (29/12/2026):** a lista de 11/2026 foi refeita às 07:43 com os dados abertos do Tribunal de Contas: 120 de 193 entidades. Entram Câmara de Acaraú, Câmara de Coreaú e Prefeitura de Itapiúna, que chegaram com o robô desligado e por isso aparecem sem data.
 
@@ -16053,7 +16115,8 @@ function portalStart(host){
                 const base=String(simAlertSettings.supabase_url||'').replace(/\/+$/,'');
                 const apiKey=String(simAlertSettings.supabase_publishable_key||'').trim();
                 if(!base || !apiKey)throw new Error('Supabase do Monitor SIM não configurado');
-                const query=new URLSearchParams({select:'event_id,municipio,orgao,detectado_em,origem',...filters});
+                // Todas as colunas: a competencia só existe depois da mudança no banco, e pedi-la antes derrubaria os alertas.
+                const query=new URLSearchParams({select:'*',...filters});
                 const resp=await fetch(`${base}/rest/v1/sim_monitor_events?${query}`,{
                     cache:'no-store',signal:AbortSignal.timeout(12000),
                     headers:{'Accept':'application/json','apikey':apiKey}
@@ -16071,7 +16134,8 @@ function portalStart(host){
                         alert_type:'complete',alert_key:`robot-${eventId}`,event_id:eventId,
                         title:`SIM de ${municipio} entregue`,municipio,entidade:orgao,
                         entity_description:orgao,detectado_em:timestamp,
-                        origem:String(row.origem||'monitor_sim'),source_kind:'robot_supabase'
+                        origem:String(row.origem||'monitor_sim'),source_kind:'robot_supabase',
+                        competencia:row.competencia||undefined
                     }];
                 });
             }
