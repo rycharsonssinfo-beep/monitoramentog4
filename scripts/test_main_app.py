@@ -38,8 +38,10 @@ class Supabase:
             "default_profile_id": "tv", "profiles": {"tv": {"id": "tv", "nome": "Suporte TV", "paineis": PAINEIS}}, **gerais,
         }}
         self.administra = True
+        self.tipo = "suporte"
         self.auditoria_no_ar = True
         self.senhas = []
+        self.tipos = []
         self.pedidos = []
         self.comunicados = []
 
@@ -51,7 +53,7 @@ class Supabase:
         conta = {
             "id": USUARIO, "email": "nome@empresa.com.br", "user_metadata": {"full_name": "Pessoa de Teste"},
             "app_metadata": {"monitor_ss_managed": True, "monitor_ss_active": True,
-                             "monitor_ss_profile": "gestao" if self.administra else "suporte"},
+                             "monitor_ss_profile": "gestao" if self.administra else self.tipo},
         }
         if url.path == "/auth/v1/token":
             resposta = {"access_token": "token-de-teste", "refresh_token": "renova-de-teste", "expires_in": 3600, "user": conta}
@@ -60,7 +62,11 @@ class Supabase:
         elif url.path == "/auth/v1/admin/users":
             resposta = {"users": [COLEGA]}
         elif url.path == f"/auth/v1/admin/users/{COLEGA['id']}":
-            self.senhas.append(json.loads(pedido.data)["password"])
+            mudanca = json.loads(pedido.data)
+            if "password" in mudanca:
+                self.senhas.append(mudanca["password"])
+            else:
+                self.tipos.append(mudanca["app_metadata"]["monitor_ss_profile"])
             resposta = COLEGA
         elif url.path == "/rest/v1/monitor_user_audit" and pedido.get_method() == "POST" and not self.auditoria_no_ar:
             raise URLError("auditoria fora do ar")
@@ -166,6 +172,37 @@ class MainAppTest(AppTestCase):
         _, dados = self.tela_da_tv(self.entrar(servidor))
         self.assertEqual(dados["simAlerts"]["audio_volume"], 35)
         self.assertNotIn("PATCH /rest/v1/monitor_profiles", servidor.pedidos)
+
+    def test_sim_account_only_opens_the_sim_screen(self):
+        sim = {"id": "p3", "nome": "Monitoramento SIM", "link": "https://exemplo.com.br/sim-submissions", "tempo": 50, "ativo": False, "tipo": "sim"}
+        so_atendimento = {"tv": {"id": "tv", "nome": "Suporte TV", "paineis": PAINEIS}}
+        com_sim = {**so_atendimento, "outro": {"id": "outro", "nome": "Outro", "paineis": [*PAINEIS, sim]}}
+        for perfis in (com_sim, so_atendimento, {}):  # com o painel cadastrado, sem ele e sem nenhum perfil liberado
+            with self.subTest(perfis=list(perfis)):
+                servidor = Supabase(sim_alerts={"enabled": True, "audio_volume": 35}, portais={"enabled": True})
+                servidor.linha["settings"]["profiles"] = perfis
+                servidor.administra, servidor.tipo = False, "sim"
+                app = self.entrar(servidor)
+                app.query_params["perfil"] = "tv"
+                app.query_params["sec"] = "access"
+                app.session_state["_ss_mapa_sistemas_aberto"] = True
+                _, dados = self.tela_da_tv(app)
+                self.assertEqual([painel["tipo"] for painel in dados["panels"]], ["sim"])
+                self.assertEqual(dados["simAlerts"]["audio_volume"], 35)
+                self.assertFalse([b for b in app.button if b.label == "Mapa de Sistemas"])
+                self.assertNotIn("PATCH /rest/v1/monitor_profiles", servidor.pedidos)
+
+    def test_sim_type_is_offered_and_saved_for_a_new_user(self):
+        servidor = Supabase()
+        app = self.entrar(servidor)
+        app.secrets["SUPABASE_SECRET_KEY"] = "sb_secret_ficticia"
+        app.query_params["sec"] = "access"
+        app.run()
+        app.button(key=f"ss_users_manage_{COLEGA['id']}").click().run()
+        app.selectbox(key=f"ss_users_role_{COLEGA['id']}").set_value("sim").run()
+        app.button(key=f"ss_users_save_role_{COLEGA['id']}").click().run()
+        self.sem_erro(app)
+        self.assertEqual(servidor.tipos, ["sim"])
 
     def test_portals_switch_starts_off_and_is_saved_for_everyone(self):
         servidor = Supabase()

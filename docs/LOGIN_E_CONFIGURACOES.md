@@ -30,6 +30,10 @@ O menu **Conta** tem o usuário conectado, o Mapa de Sistemas, Sair e a versão 
 - **Senha provisória**: abre em uma janela na frente da tela, tanto ao criar a conta quanto ao redefinir. Só fecha em **Já copiei a senha**, porque ela não aparece de novo, e cada senha gerada cancela a anterior. Se a auditoria falhar, a janela mostra a senha e avisa.
 - **Confirmações**: usam `st.toast`. A página é longa, e um aviso no topo dela fica fora da vista de quem clicou, além de fechar a seção aberta.
 
+- **Conta do tipo SIM** (`monitor_ss_profile = "sim"`): entra direto no Painel do SIM, com os alertas de entrega e os comunicados. O servidor monta um perfil com esse painel só (`config_somente_sim`), sem depender do `?perfil=` do endereço nem da lista **Disponível para**. Sem Mapa de Sistemas e sem configurações.
+  - É uma restrição da aplicação. No banco, qualquer conta autenticada ainda consegue ler `g4flex_monitor_atual` direto pela API do Supabase; fechar isso exige mudar a RLS.
+  - Voltando a uma versão anterior à 3.67.0, essas contas passam a ser tratadas como **Visualizador** e veem todos os painéis liberados para esse tipo.
+
 ## Monitoramento dos Portais
 
 Uma chave em **Integrações e alertas** vale para todos os perfis e começa desligada. Desligada:
