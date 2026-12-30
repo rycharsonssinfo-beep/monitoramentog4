@@ -118,6 +118,7 @@ from config_settings import (
 # 3.47.0: dashboard dos portais para TV, paginação equilibrada, barra de disponibilidade e histórico mais claro.
 # 3.50.0: Sistema de Veículos por órgão/ambiente, 110 links no coletor, terceira aba e relatórios.
 # 3.51.0: Central de Usuários, filtros, perfis, solicitações e auditoria protegida.
+# 3.67.0: tipo de conta SIM, que abre só o Painel do SIM.
 # 3.66.0: na tela do SIM, o botão "Contabilidade" vira "Por sistema", com Folha, Contabilidade, Patrimônio e Veículos.
 # 3.65.1: a Prefeitura de Eusébio sai das entidades acompanhadas (192) e a legenda do SIM não encosta mais no prazo.
 # 3.65.0: comunicados da TV nos modelos Evento (data, horário e local em blocos) e Recado, com letras maiores.
@@ -167,7 +168,7 @@ from config_settings import (
 # Cor principal: Azul petróleo #0E5285
 # =========================================================
 
-APP_VERSION = "3.66.0"
+APP_VERSION = "3.67.0"
 SIM_DIA_DO_PRAZO = 30  # do mês seguinte à competência (Constituição do Ceará, art. 42)
 FUSO_LOCAL = timezone(timedelta(hours=-3))  # Fortaleza, sem horário de verão; o Streamlit Cloud trabalha em UTC
 SUPABASE_URL = "https://gtkeacejcplkrhpbmkoj.supabase.co"
@@ -2637,7 +2638,7 @@ def _render_access_request():
     with st.form("monitor_request_access_v336", clear_on_submit=False):
         nome = st.text_input("Nome completo", max_chars=120, placeholder="Nome e sobrenome")
         email = st.text_input("E-mail que deseja cadastrar", max_chars=254, placeholder="nome@empresa.com.br")
-        area_pedido = st.selectbox("Área para a qual solicita acesso", ["suporte", "gestao", "ti", "desenvolvimento"],
+        area_pedido = st.selectbox("Área para a qual solicita acesso", MONITOR_ROLES_ATUAIS,
                                   format_func=lambda x: _monitor_profile_label(x, access=True))
         motivo = st.text_area("Motivo da solicitação (opcional)", max_chars=500, height=76,
                              placeholder="Ex.: acompanhar indicadores do suporte")
@@ -2760,7 +2761,7 @@ def render_account_menu(prefix=""):
 
     st.html(f'<p class="cfg-account"><strong>{html.escape(str(display_name) or "Conectado como")}</strong>'
             f'<span>{html.escape(email)}</span></p>')
-    if st.button("Mapa de Sistemas", icon=":material/map:", key=f"{prefix}ss_abrir_mapa_sistemas", use_container_width=True):
+    if _monitor_profile != "sim" and st.button("Mapa de Sistemas", icon=":material/map:", key=f"{prefix}ss_abrir_mapa_sistemas", use_container_width=True):
         st.session_state["_ss_mapa_sistemas_aberto"] = not st.session_state.get("_ss_mapa_sistemas_aberto", False)
         st.rerun()
     if st.button("Sair", icon=":material/logout:", key=f"{prefix}monitor_auth_logout", use_container_width=True):
@@ -2768,6 +2769,9 @@ def render_account_menu(prefix=""):
         st.query_params.clear()
         st.rerun()
     st.caption(f"Versão {APP_VERSION}")
+
+
+SIM_PAGINA_ORIGINAL = "https://consultatce-dev.ssinformatica.net/sim-submissions"
 
 
 def novo_id(prefix=""):
@@ -3696,7 +3700,7 @@ def perfil_padrao(nome="Suporte"):
         "id": pid,
         "nome": nome,
         "paineis": [
-            painel_padrao("Monitoramento SIM", "https://consultatce-dev.ssinformatica.net/sim-submissions", 50, False, True, tipo="sim"),
+            painel_padrao("Monitoramento SIM", SIM_PAGINA_ORIGINAL, 50, False, True, tipo="sim"),
             painel_padrao("Painel de Atendimento · G4Flex", G4FLEX_INTERNAL_URL, 45, False, True, tipo="g4flex"),
             painel_padrao("Monitor de Portais S&S", PORTAIS_INTERNAL_URL, 45, False, True, tipo="portais"),
         ],
@@ -5288,6 +5292,17 @@ def perfil_ativos(perfil, config):
     ]
 
 
+def config_somente_sim(config):
+    """Contas do tipo SIM recebem um perfil só, com um painel só, sem depender do endereço nem do que está em cada perfil."""
+    perfil = copy.deepcopy(perfil_por_id(config, config["default_profile_id"]))
+    candidatos = [perfil, *config["profiles"].values()]
+    painel = next((p for item in candidatos for p in item["paineis"]
+                   if p["tipo"] == "sim" and url_valida(p["link"])), None)
+    painel = copy.deepcopy(painel) if painel else painel_padrao("Monitoramento SIM", SIM_PAGINA_ORIGINAL, 50, False, True, tipo="sim")
+    perfil.update(nome="Painel do SIM", paineis=[{**painel, "ativo": True}])
+    return {**config, "default_profile_id": perfil["id"], "profiles": {perfil["id"]: perfil}}
+
+
 def b64_json(data):
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return base64.b64encode(raw).decode("ascii")
@@ -5537,9 +5552,12 @@ MONITOR_ROLES = {
     "gestao": "Gestão · acesso administrativo completo",
     "ti": "TI · somente visualização",
     "desenvolvimento": "Desenvolvimento · somente visualização",
+    "sim": "SIM · somente o Painel do SIM",
     "visualizador": "Visualizador (perfil antigo) · leitura",
     "gestor": "Gestor (perfil antigo) · acesso anterior preservado",
 }
+# Os que podem ser pedidos no cadastro e concedidos pela Gestão. Os antigos só continuam em quem já os tem.
+MONITOR_ROLES_ATUAIS = ("suporte", "gestao", "ti", "desenvolvimento", "sim")
 
 
 def _monitor_profile_label(value, access=False):
@@ -5598,7 +5616,7 @@ def _monitor_render_formspree_browser_form():
                              placeholder="Nome e sobrenome", autocomplete="name")
         email = st.text_input("E-mail que deseja cadastrar", max_chars=254,
                               placeholder="nome@ssinformatica.net", autocomplete="email")
-        area = st.selectbox("Área para a qual solicita acesso", ["suporte", "gestao", "ti", "desenvolvimento"],
+        area = st.selectbox("Área para a qual solicita acesso", MONITOR_ROLES_ATUAIS,
                             format_func=lambda x: _monitor_profile_label(x, access=True),
                             help="A área solicitada será conferida pelo administrador antes da liberação.")
         senha = st.text_input("Criar senha", type="password", max_chars=128,
@@ -5919,7 +5937,7 @@ def _monitor_register_pending_user(name, email, password, reason, requested_role
     name = " ".join(str(name or "").split())
     email = str(email or "").strip().lower()
     reason = str(reason or "").strip()[:500]
-    if requested_role not in ("suporte", "gestao", "ti", "desenvolvimento"):
+    if requested_role not in MONITOR_ROLES_ATUAIS:
         raise ValueError("Área solicitada inválida.")
     if len(name) < 3 or len(name) > 120 or not _monitor_valid_email(email):
         raise ValueError("Nome ou e-mail inválido.")
@@ -6074,7 +6092,7 @@ def _monitor_admin_create_user(name, email, profile):
     name, email = str(name).strip(), str(email).strip().lower()
     if len(name) < 3 or len(name) > 120 or not _monitor_valid_email(email):
         raise ValueError("Informe nome e e-mail válidos.")
-    if profile not in ("suporte", "gestao", "ti", "desenvolvimento"):
+    if profile not in MONITOR_ROLES_ATUAIS:
         raise ValueError("Perfil inválido.")
     temporary = secrets.token_urlsafe(24)
     gestao = profile == "gestao"
@@ -6448,7 +6466,7 @@ def render_monitor_user_management():
             with st.form("ss_users_create_form_v351", clear_on_submit=True):
                 name = st.text_input("Nome completo", max_chars=120, placeholder="Nome e sobrenome")
                 email = st.text_input("E-mail corporativo", max_chars=254, placeholder="nome@ssinformatica.net")
-                profile = st.selectbox("Área / permissão", ["suporte", "gestao", "ti", "desenvolvimento"],
+                profile = st.selectbox("Área / permissão", MONITOR_ROLES_ATUAIS,
                                        format_func=lambda p: _monitor_profile_label(p, access=True))
                 if profile == "gestao":
                     st.warning("Gestão terá acesso administrativo após criação e concessão explícita.")
@@ -6562,7 +6580,7 @@ def render_monitor_user_management():
                            else "Conta antiga; confirme identidade e vínculo antes da aprovação.")
                 if status == "Rejeitado":
                     st.warning("Solicitação rejeitada anteriormente. Uma nova autorização exige revisão explícita.")
-                role_choices = ["suporte","gestao","ti","desenvolvimento"]
+                role_choices = MONITOR_ROLES_ATUAIS
                 role = st.selectbox("Perfil concedido", role_choices,
                                     index=role_choices.index(requested_role) if requested_role in role_choices else 0,
                                     format_func=lambda p: _monitor_profile_label(p, access=True),
@@ -6604,7 +6622,7 @@ def render_monitor_user_management():
                 st.markdown("##### Dados e permissões")
                 st.caption("Somente Gestão possui acesso integral. Os demais perfis permanecem em leitura.")
                 current_role = str((selected.get("app_metadata") or {}).get("monitor_ss_profile") or "visualizador")
-                role_choices = ["suporte", "gestao", "ti", "desenvolvimento", "visualizador", "gestor"]
+                role_choices = (*MONITOR_ROLES_ATUAIS, "visualizador", "gestor")
                 role = st.selectbox("Perfil do colaborador", role_choices,
                                     index=role_choices.index(current_role) if current_role in role_choices else 0,
                                     format_func=lambda p: _monitor_profile_label(p, access=True),
@@ -6677,11 +6695,11 @@ def render_monitor_user_management():
     with st.expander("Matriz de permissões", expanded=False):
         st.caption("Somente o perfil Gestão recebe concessão administrativa. Rótulos isolados não concedem acesso.")
         st.table([
-            {"Permissão":"Visualizar painéis","Suporte":"Sim","TI":"Sim","Desenvolvimento":"Sim","Gestão":"Sim"},
-            {"Permissão":"Consultar relatórios","Suporte":"Sim","TI":"Sim","Desenvolvimento":"Sim","Gestão":"Sim"},
-            {"Permissão":"Alterar configurações","Suporte":"Não","TI":"Não","Desenvolvimento":"Não","Gestão":"Sim"},
-            {"Permissão":"Publicar comunicados","Suporte":"Não","TI":"Não","Desenvolvimento":"Não","Gestão":"Sim"},
-            {"Permissão":"Gerenciar usuários","Suporte":"Não","TI":"Não","Desenvolvimento":"Não","Gestão":"Sim"},
+            {"Permissão":"Visualizar painéis","Suporte":"Sim","TI":"Sim","Desenvolvimento":"Sim","SIM":"Só o SIM","Gestão":"Sim"},
+            {"Permissão":"Consultar relatórios","Suporte":"Sim","TI":"Sim","Desenvolvimento":"Sim","SIM":"Não","Gestão":"Sim"},
+            {"Permissão":"Alterar configurações","Suporte":"Não","TI":"Não","Desenvolvimento":"Não","SIM":"Não","Gestão":"Sim"},
+            {"Permissão":"Publicar comunicados","Suporte":"Não","TI":"Não","Desenvolvimento":"Não","SIM":"Não","Gestão":"Sim"},
+            {"Permissão":"Gerenciar usuários","Suporte":"Não","TI":"Não","Desenvolvimento":"Não","SIM":"Não","Gestão":"Sim"},
         ])
     with st.expander("Histórico de auditoria administrativa", expanded=False):
         if audit_ready:
@@ -7220,7 +7238,7 @@ if not _monitor_account_active:
     _render_auth_message("Acesso não liberado",
                          "Conta ainda não autorizada ou desativada. Solicite a liberação ao administrador do Grupo S&S.", "Voltar ao login")
 _render_account_sidebar()
-if st.session_state.get("_ss_mapa_sistemas_aberto"):
+if _monitor_profile != "sim" and st.session_state.get("_ss_mapa_sistemas_aberto"):
     st.button("Voltar", icon=":material/arrow_back:", key="ss_fechar_mapa_sistemas",
               on_click=st.session_state.pop, args=("_ss_mapa_sistemas_aberto", None))
     import runpy
@@ -7437,11 +7455,16 @@ else:
         saved_profiles = _com_request("POST", "rpc/monitor_profiles_for_account", {}, timeout=8)
     except RuntimeError:
         _render_auth_message("Não foi possível abrir o painel", "Não foi possível verificar os perfis disponíveis.", "Tentar novamente")
-    if not isinstance(saved_profiles, dict) or not saved_profiles.get("profiles"):
+    somente_sim = _monitor_profile == "sim"
+    if not isinstance(saved_profiles, dict) or not (saved_profiles.get("profiles") or somente_sim):
         _render_auth_message("Nenhum perfil liberado",
                              "Nenhum perfil de monitoramento está disponível para sua conta. Solicite a liberação à administração.",
                              "Sair", _auth_logout, notice=st.info)
+    if not saved_profiles.get("profiles"):  # só acontece com contas SIM: valem as opções gerais do banco
+        saved_profiles = {key: value for key, value in saved_profiles.items() if key in SHARED_SETTINGS}
     config = normalizar_config(merge_settings(_carregar_config_local(), saved_profiles))
+    if somente_sim:
+        config = config_somente_sim(config)
 
 # Atualiza o cache autenticado do S&S Conecta quando o intervalo configurado vencer.
 # Não grava credenciais; apenas notícias/agenda já renderizadas pelo portal.
@@ -7634,7 +7657,8 @@ if not st.session_state.iniciado:
                     current_access = perfil["available_to"]
                     selected_roles = list(PROFILE_ACCESS_ROLES) if current_access is None else current_access
                     st.markdown("**Disponível para**")
-                    st.caption("Gestão e administradores sempre têm acesso. Marque os demais tipos que podem abrir este perfil.")
+                    st.caption("Gestão e administradores sempre têm acesso. Marque os demais tipos que podem abrir este perfil. "
+                               "Contas do tipo SIM abrem só o Painel do SIM, sem depender desta lista.")
                     access_columns = st.columns(2)
                     available_to = []
                     for index, (role, label) in enumerate(PROFILE_ACCESS_ROLES.items()):
@@ -7693,7 +7717,7 @@ if not st.session_state.iniciado:
                         _p["ativo"] = (_p.get("tipo") in ("sim", "g4flex", "portais") or _is_sim_panel_config(_p))
                     _have = {str(_p.get("tipo")) for _p in paineis if _p.get("ativo")}
                     if "sim" not in _have:
-                        paineis.append(painel_padrao("Monitoramento SIM", "https://consultatce-dev.ssinformatica.net/sim-submissions", 50, False, True, tipo="sim"))
+                        paineis.append(painel_padrao("Monitoramento SIM", SIM_PAGINA_ORIGINAL, 50, False, True, tipo="sim"))
                     if "g4flex" not in _have:
                         paineis.append(painel_padrao("Painel de Atendimento · G4Flex", G4FLEX_INTERNAL_URL, 45, False, True, tipo="g4flex"))
                     if "portais" not in _have and config["portais"]["enabled"]:
@@ -8464,6 +8488,8 @@ if not st.session_state.iniciado:
             st.markdown(f"#### Versão em uso: {APP_VERSION}")
             st.markdown(
                 """
+                **3.67.0 – Conta só para o SIM (30/12/2026):** em **Usuários e permissões**, a lista **Área / permissão** ganhou a opção **SIM · somente o Painel do SIM**. Quem tem esse tipo de conta entra direto na tela do SIM, com os alertas de entrega e os comunicados, e não abre o painel de atendimento nem as configurações. Vale para cadastro novo, aprovação de pedido e troca do perfil de quem já tem conta.
+
                 **3.66.0 – SIM por sistema (29/12/2026):** na tela nova do SIM, o botão **Contabilidade** virou **Por sistema**. Ele abre a lista com **Folha**, **Contabilidade**, **Patrimônio** e **Veículos**, cada um com quantos já enviaram, e a tela inteira passa a contar só quem usa o sistema escolhido. **Todas as entidades** volta ao normal. As listas vêm da planilha de clientes, enviada em **Configurações > Alerta de Nova Entrega SIM**.
 
                 **3.65.1 – SIM sem Eusébio (29/12/2026):** a Prefeitura de Eusébio não é mais acompanhada: o total passa de 193 para 192 entidades, em 109 municípios. Na tela com três botões, a legenda não encosta mais no prazo.
